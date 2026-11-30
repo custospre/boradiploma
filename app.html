@@ -166746,7 +166746,7 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
         var N=window.bdNuvem&&window.bdNuvem(), tit=String(nome||'PDF').replace(/\.pdf$/i,'');
         // 30/11/2026: no computador manda o PROPRIO arquivo pela janela do Windows (vai direto ao WhatsApp aberto), como era a tarde
         if(!/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent)){ var nmP=tit.replace(/[:*?<>|#%&]+/g,' ').trim()+'.pdf', fP=null; try{ fP=new File([bytesPdf||blob],nmP,{type:'application/pdf'}); }catch(_){}
-          if(fP&&navigator.canShare&&navigator.canShare({files:[fP]})){ navigator.share({files:[fP]}).catch(function(){}); return; } }
+          /* 30/11/2026: janela do Windows pedia para abrir o WhatsApp de novo; volta a so copiar o link */ }
         if(aid&&N&&N.sb&&N.u){ toast('Preparando link…'); var noPC=!/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent); /* 30/11/2026: no computador abre caixa com WhatsApp */ var pastas=[N.u.id]; if(N.dono&&N.u.id!==N.dono) pastas.push(N.dono);
           (function tenta(i){ if(i>=pastas.length){ toast('Não achei o arquivo na nuvem'); return; }
             N.sb.storage.from(N.b).createSignedUrl(pastas[i]+'/'+aid, 2592000).then(function(x){
