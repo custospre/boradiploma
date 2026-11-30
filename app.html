@@ -166631,6 +166631,8 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
     toast('Baixando arquivo…');
     var el=document.querySelector('.pdfatt[data-att="'+id+'"]'), nm=el&&(el.querySelector('.pdfname')||{}).textContent||'arquivo.pdf', dx=/\.docx$/i.test(nm);
     var pastas=[N.u.id]; if(N.u.id!==N.dono) pastas.push(N.dono);
+    // 30/11/2026: guarda no aparelho com fileStore (idbPut fica em outro script e nao e visivel aqui: era o erro)
+    var guarda=function(row){ getAtt._renovou=0; var foi=0, fim=function(){ if(!foi){ foi=1; cb(row); } }; try{ fileStore('readwrite',function(st){ return st.put(row); },fim); }catch(_){ } setTimeout(fim,3000); };
     (function tenta(i){
       if(i>=pastas.length){
         // 30/11/2026: falhou? o login pode ter vencido: renova uma vez e tenta de novo
@@ -166645,7 +166647,7 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
       N.sb.storage.from(N.b).download(pastas[i]+'/'+id).then(function(x){
         if(!x||!x.data){ if(x&&x.error) getAtt._erro=String(x.error.message||x.error.statusCode||'erro'); return tenta(i+1); } getAtt._renovou=0;
         var row={id:id,name:nm,type:dx?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'application/pdf',kind:dx?'docx':'pdf',size:x.data.size||0,blob:x.data,added:Date.now()};
-        row.novo=1; idbPut(row,function(){ cb(row); });
+        guarda(row);
       }).catch(function(){ tenta(i+1); });
       };
       if(!tk) return cli();
@@ -166654,7 +166656,7 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
         if(!rs.ok){ getAtt._erro='nuvem '+rs.status; return cli(); }
         return rs.blob().then(function(bl){ getAtt._renovou=0;
           var row={id:id,name:nm,type:dx?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'application/pdf',kind:dx?'docx':'pdf',size:bl.size||0,blob:bl,added:Date.now()};
-          idbPut(row,function(){ cb(row); }); });
+          guarda(row); });
       }).catch(function(){ cli(); });
     })(0);
   }); }
