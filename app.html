@@ -166716,9 +166716,11 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
           (function tenta(i){ if(i>=pastas.length){ toast('Não achei o arquivo na nuvem'); return; }
             N.sb.storage.from(N.b).createSignedUrl(pastas[i]+'/'+aid, 2592000).then(function(x){
               if(!x||x.error||!x.data||!x.data.signedUrl) return tenta(i+1);
-              var lk=location.origin+'/ver.html#n='+encodeURIComponent(tit)+'&u='+encodeURIComponent(x.data.signedUrl), tx='📄 '+tit+'\nToque para ler:\n'+lk;
-              if(navigator.share) navigator.share({text:tx}).catch(function(){});
-              else { try{ navigator.clipboard.writeText(tx); toast('Link copiado'); }catch(_){ prompt('Copie o link:',lk); } }
+              var su=x.data.signedUrl, kk=''; for(var q=0;q<10;q++) kk+='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'.charAt(Math.floor(Math.random()*56));
+              var longo=location.origin+'/ver.html#n='+encodeURIComponent(tit)+'&u='+encodeURIComponent(su);
+              var manda=function(lk){ if(navigator.share) navigator.share({text:lk}).catch(function(){}); else { try{ navigator.clipboard.writeText(lk); toast('Link copiado'); }catch(_){ prompt('Copie o link:',lk); } } };
+              // link curto guardado na tabela links_pdf; se falhar, manda o link longo
+              N.sb.from('links_pdf').insert({id:kk,url:su,nome:tit}).then(function(r){ manda(r&&!r.error ? location.origin+'/v?k='+kk : longo); },function(){ manda(longo); });
             }).catch(function(){ tenta(i+1); }); })(0);
           return; }
         var nm=tit.replace(/[:*?<>|#%&]+/g,' ').trim()+'.pdf', fl=null;
