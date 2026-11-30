@@ -166633,7 +166633,7 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
     })(0);
   }); }
   function openAtt(id){ getAtt(id,function(r){ if(!r||!r.blob){ toast('Arquivo não encontrado neste aparelho'); return; }
-    if(r.kind!=='docx'&&!/\.docx$/i.test(r.name||'')&&/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent)){ bdLerPdf(r.blob,r.name); return; }
+    if(r.kind!=='docx'&&!/\.docx$/i.test(r.name||'')&&/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent)){ bdLerPdf(r.blob,r.name,id); return; }
     if(r.kind==='docx'||/\.docx$/i.test(r.name||'')){
       docxToHTML(r.blob,true).then(function(d){
         var css=[].slice.call(document.styleSheets).map(function(ss){ try{ return [].slice.call(ss.cssRules).map(function(x){ return x.cssText; }).filter(function(t){ return /docview|docpage/.test(t); }).join('\n'); }catch(e){ return ''; } }).join('\n');
@@ -166650,7 +166650,7 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
     if(pa.getAttribute('data-busy'))return;
     var N=window.bdNuvem&&window.bdNuvem();
     if(/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent) && pa.getAttribute('data-kind')!=='docx'){
-      toast('Abrindo PDF…'); getAtt(pa.getAttribute('data-att'),function(r){ if(!r||!r.blob){ toast('Arquivo não encontrado'); return; } bdLerPdf(r.blob,r.name); });
+      toast('Abrindo PDF…'); getAtt(pa.getAttribute('data-att'),function(r){ if(!r||!r.blob){ toast('Arquivo não encontrado'); return; } bdLerPdf(r.blob,r.name,pa.getAttribute('data-att')); });
       return;
     }
     getAtt(pa.getAttribute('data-att'),function(r){
@@ -166693,7 +166693,7 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
   // --- Converter PDF anexado em texto editavel (usa pdf.js carregado da internet) ---
   var _pdfjsP=null;
   // 30/11/2026: leitor de PDF dentro do app (no celular o navegador so baixava o arquivo)
-  function bdLerPdf(blob,nome){
+  function bdLerPdf(blob,nome,aid){
     var ov=document.createElement('div'); ov.id='bdPdfLeitor';
     ov.setAttribute('style','position:fixed;inset:0;z-index:99999;background:#3a3a3a;display:flex;flex-direction:column');
     ov.innerHTML='<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:#7a1f2b;color:#fff;font-family:system-ui,sans-serif"><button type="button" data-fx="1" style="padding:8px 14px;border:0;border-radius:999px;background:#fff;color:#7a1f2b;font-weight:700;font-size:15px;cursor:pointer;flex:none">← Voltar</button><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;flex:1"></span><button type="button" data-sh="1" title="Compartilhar" style="flex:none;width:36px;height:36px;border:0;border-radius:50%;font-size:18px">🔗</button><button type="button" data-pr="1" title="Imprimir" style="flex:none;width:36px;height:36px;border:0;border-radius:50%;font-size:18px">🖨</button><button type="button" data-zm="-1" style="flex:none;width:36px;height:36px;border:0;border-radius:50%;font-size:20px;font-weight:700">−</button><button type="button" data-zm="1" style="flex:none;width:36px;height:36px;border:0;border-radius:50%;font-size:20px;font-weight:700">+</button></div><div data-pg="1" style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px 0;text-align:center;color:#fff;font-family:system-ui,sans-serif">Abrindo PDF…</div>';
@@ -166709,7 +166709,19 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
           return pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise; }); }); })(i); }
     }
     ov.addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; if(b.getAttribute('data-fx')){ fecha(); return; }
-      if(b.getAttribute('data-sh')){ var nm=String(nome||'arquivo').replace(/\.pdf$/i,'').replace(/[\/:*?"<>|#%&]+/g,' ').replace(/\s+/g,' ').trim().slice(0,80)+'.pdf', fl=null;
+      if(b.getAttribute('data-sh')){
+        // 30/11/2026: o WhatsApp nao abria o arquivo vindo do celular; manda LINK que abre o PDF pronto para ler (vale 30 dias)
+        var N=window.bdNuvem&&window.bdNuvem(), tit=String(nome||'PDF').replace(/\.pdf$/i,'');
+        if(aid&&N&&N.sb&&N.u){ toast('Preparando link…'); var pastas=[N.u.id]; if(N.dono&&N.u.id!==N.dono) pastas.push(N.dono);
+          (function tenta(i){ if(i>=pastas.length){ toast('Não achei o arquivo na nuvem'); return; }
+            N.sb.storage.from(N.b).createSignedUrl(pastas[i]+'/'+aid, 2592000).then(function(x){
+              if(!x||x.error||!x.data||!x.data.signedUrl) return tenta(i+1);
+              var lk=location.origin+'/ver.html#n='+encodeURIComponent(tit)+'&u='+encodeURIComponent(x.data.signedUrl), tx='📄 '+tit+'\nToque para ler:\n'+lk;
+              if(navigator.share) navigator.share({text:tx}).catch(function(){});
+              else { try{ navigator.clipboard.writeText(tx); toast('Link copiado'); }catch(_){ prompt('Copie o link:',lk); } }
+            }).catch(function(){ tenta(i+1); }); })(0);
+          return; }
+        var nm=tit.replace(/[:*?<>|#%&]+/g,' ').trim()+'.pdf', fl=null;
         // 30/11/2026: so o arquivo, tipo PDF e nome limpo, para o WhatsApp mandar como documento PDF
         try{ fl=new File([bytesPdf||blob],nm,{type:'application/pdf',lastModified:Date.now()}); }catch(_){}
         if(fl&&navigator.canShare&&navigator.canShare({files:[fl]})){ navigator.share({files:[fl]}).catch(function(){}); }
