@@ -166618,13 +166618,14 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
     })();
   }
   function getAtt(id,cb){ fileStore('readonly',function(st){ return st.get(id); },function(r){
-    var N=window.bdNuvem&&window.bdNuvem(); if(r&&r.blob||!N||!N.sb||!N.u||!id) return cb(r||null);
+    var N=window.bdNuvem&&window.bdNuvem(); if(!(r&&r.blob)&&id&&!(N&&N.sb&&N.u)){ setTimeout(function(){ toast('Para abrir este arquivo, entre na sua conta (o arquivo está na nuvem)'); },50); return cb(null); }
+    if(r&&r.blob||!N||!N.sb||!N.u||!id) return cb(r||null);
     // 25/11/2026: nao esta no aparelho -> busca na nuvem (pasta da pessoa, depois a do exemplo) e guarda
     toast('Baixando arquivo…');
     var el=document.querySelector('.pdfatt[data-att="'+id+'"]'), nm=el&&(el.querySelector('.pdfname')||{}).textContent||'arquivo.pdf', dx=/\.docx$/i.test(nm);
     var pastas=[N.u.id]; if(N.u.id!==N.dono) pastas.push(N.dono);
     (function tenta(i){
-      if(i>=pastas.length) return cb(null);
+      if(i>=pastas.length){ setTimeout(function(){ toast('Arquivo não está na nuvem: anexe de novo pelo aparelho onde ele abre'); },50); return cb(null); }
       N.sb.storage.from(N.b).download(pastas[i]+'/'+id).then(function(x){
         if(!x||!x.data) return tenta(i+1);
         var row={id:id,name:nm,type:dx?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'application/pdf',kind:dx?'docx':'pdf',size:x.data.size||0,blob:x.data,added:Date.now()};
