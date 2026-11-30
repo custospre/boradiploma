@@ -166730,7 +166730,7 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
       if(b.getAttribute('data-sh')){
         // 30/11/2026: o WhatsApp nao abria o arquivo vindo do celular; manda LINK que abre o PDF pronto para ler (vale 30 dias)
         var N=window.bdNuvem&&window.bdNuvem(), tit=String(nome||'PDF').replace(/\.pdf$/i,'');
-        if(aid&&N&&N.sb&&N.u){ toast('Preparando link…'); var noPC=!/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent); // 30/11/2026: no computador vai direto ao WhatsApp var pastas=[N.u.id]; if(N.dono&&N.u.id!==N.dono) pastas.push(N.dono);
+        if(aid&&N&&N.sb&&N.u){ toast('Preparando link…'); var noPC=!/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent); /* 30/11/2026: no computador abre caixa com WhatsApp */ var pastas=[N.u.id]; if(N.dono&&N.u.id!==N.dono) pastas.push(N.dono);
           (function tenta(i){ if(i>=pastas.length){ toast('Não achei o arquivo na nuvem'); return; }
             N.sb.storage.from(N.b).createSignedUrl(pastas[i]+'/'+aid, 2592000).then(function(x){
               if(!x||x.error||!x.data||!x.data.signedUrl) return tenta(i+1);
