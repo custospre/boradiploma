@@ -165753,7 +165753,8 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
         var nA=function(a){ var n=parseInt(String(a&&a.prova||'').replace(/\D/g,''),10); return n>0?n:1; };
         var mx=Math.max(1,parseInt(s.provas,10)||1); aulas.forEach(function(n){ mx=Math.max(mx,nA(byA[n.oid])); });
         var r=[]; for(var k=1;k<=mx;k++){ (function(k){ var kids=aulas.filter(function(n){ return nA(byA[n.oid])===k; });
-          kids.push({label:'＋ Nova aula na AV'+k, act:'newaulap:'+s.id+':P'+k, vz:(DN&&k===1)?('Nova aula'+DN):''});
+          var vzA=!kids.length; kids.push({label:'＋ Nova aula na AV'+k, act:'newaulap:'+s.id+':P'+k, vz:(DN&&k===1)?('Nova aula'+DN):''});
+          if(vzA&&k>1&&k===mx) kids.push({label:'🗑 Excluir pasta AV'+k, act:'delprova:'+s.id+':'+k, vz:''});
           r.push({label:'📁 Aulas AV'+k, children:kids, vz:''}); })(k); }
         r.push({label:'＋ Aulas AV'+(mx+1), act:'novaprova:'+s.id+':'+(mx+1), vz:''});
         if(aulas.length) r.push({label:'↔ Mudar aula de AV', act:'itprova:'+s.id+':aulas', vz:''});
@@ -165769,7 +165770,8 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
         var mx=Math.max(1,parseInt(s.provas,10)||1); itens.forEach(function(n){ mx=Math.max(mx,provaN(byId[n.oid])); });
         var pastas=[]; for(var k=1;k<=mx;k++){ (function(k){
           var kids=itens.filter(function(n){ return provaN(byId[n.oid])===k; });
-          kids.push({label:'＋ incluir material da AV'+k, act:'newestp:'+s.id+':P'+k, vz:''});
+          var vzM=!kids.length; kids.push({label:'＋ incluir material da AV'+k, act:'newestp:'+s.id+':P'+k, vz:''});
+          if(vzM&&k>1&&k===mx) kids.push({label:'🗑 Excluir pasta AV'+k, act:'delprova:'+s.id+':'+k, vz:''});
           pastas.push({label:'📁 Material AV'+k, children:kids, vz:DN?('Abrir material AV'+k+DN):''}); })(k); }
         var r=top.concat(pastas); r.push({label:'＋ Material AV'+(mx+1), act:'novaprova:'+s.id+':'+(mx+1), vz:''});
         if(itens.length) r.push({label:'↔ Mudar material de AV', act:'itprova:'+s.id, vz:''});
@@ -165921,6 +165923,9 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
       if(!cI) return; saveSubs(aI); var abI=treeOpenKeys(); renderTree(); treeReopen(abI); toast(cI+' item(ns) no '+vI); return; }
     else if(p[0]==='newest'){ var o3=newEstudo(p[1]); if(o3) openNote(p[1],o3.id); }
     else if(p[0]==='newestp'){ var o4=newEstudo(p[1],'',p[2]); if(o4) openNote(p[1],o4.id); }
+    else if(p[0]==='delprova'){ var aD=getSubs(), sD=findSub(aD,p[1]), kD=parseInt(p[2],10)||0; if(!sD||kD<2) return;
+      if(!confirm('Excluir a pasta AV'+kD+'? (ela está vazia)')) return; sD.provas=kD-1; saveSubs(aD);
+      var abD=treeOpenKeys(); renderTree(); treeReopen(abD); toast('Pasta AV'+kD+' excluída'); return; }
     else if(p[0]==='novaprova'){ var aP=getSubs(), sP=findSub(aP,p[1]); if(!sP) return; sP.provas=parseInt(p[2],10)||2; saveSubs(aP);
       var abP=treeOpenKeys(); renderTree(); treeReopen(abP); toast('Pasta Material AV'+sP.provas+' criada'); return; }
     else if(p[0]==='itprova'){ var kQ=p[2]==='aulas'?'aulas':'estudos', aQ=getSubs(), sQ=findSub(aQ,p[1]), lQ=sQ&&sQ[kQ]||[]; if(!lQ.length) return; if(kQ==='aulas') lQ=sortAulas(lQ);
@@ -166130,7 +166135,7 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
         LU.forEach(function(o){
         h+='<div class="item" style="cursor:default" draggable="true" data-okind="aula" data-osub="'+s.id+'" data-oid="'+o.id+'"><span class="dhandle" title="Arraste para reordenar">⠿</span><button class="aulaopen" data-id="'+o.id+'" style="all:unset;cursor:pointer;flex:1;min-width:0"><b>'+esc(o.title||'(sem título)')+'</b></button>'+
            '<button class="linkbtn danger auladel" data-id="'+o.id+'">excluir</button></div>'; });
-        if(!LU.length) h+='<div class="notemeta" style="padding:4px 0">Nenhuma aula nesta AV ainda.</div>';
+        if(!LU.length) h+='<div class="notemeta" style="padding:4px 0">Nenhuma aula nesta AV ainda.'+(kU>1&&kU===mxU?' <button class="linkbtn danger avdel" data-av="'+kU+'">🗑 excluir pasta AV'+kU+'</button>':'')+'</div>';
         h+='</div><button class="linkbtn aulanewav" data-av="'+kU+'" style="margin:4px 0 12px">＋ Nova aula na AV'+kU+'</button></details>'; }
     }
     aulasBody.innerHTML=h;
@@ -166154,7 +166159,7 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
         LA.forEach(function(o){
         h+='<div class="item" style="cursor:default" draggable="true" data-okind="estudos" data-osub="'+s.id+'" data-oid="'+o.id+'"><span class="dhandle" title="Arraste para reordenar">⠿</span><button class="estopen" data-id="'+o.id+'" style="all:unset;cursor:pointer;flex:1;min-width:0"><b>'+esc(o.label||'(sem título)')+'</b></button>'+
            '<button class="linkbtn danger estdel" data-id="'+o.id+'">excluir</button></div>'; });
-        if(!LA.length) h+='<div class="notemeta" style="padding:4px 0">Nenhum material nesta AV ainda.</div>';
+        if(!LA.length) h+='<div class="notemeta" style="padding:4px 0">Nenhum material nesta AV ainda.'+(kA>1&&kA===mxA?' <button class="linkbtn danger avdel" data-av="'+kA+'">🗑 excluir pasta AV'+kA+'</button>':'')+'</div>';
         h+='</div><button class="linkbtn estnewav" data-av="'+kA+'" style="margin:4px 0 12px">＋ Novo material na AV'+kA+'</button></details>'; }
     }
     estsBox.innerHTML=h;
@@ -166694,6 +166699,10 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
   // --- Converter PDF anexado em texto editavel (usa pdf.js carregado da internet) ---
   var _pdfjsP=null;
   // 30/11/2026: leitor de PDF dentro do app (no celular o navegador so baixava o arquivo)
+  document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('.avdel'); if(!b) return; e.preventDefault();
+    var kD=parseInt(b.getAttribute('data-av'),10), aD=getSubs(), sD=findSub(aD,curSubjectId); if(!sD||kD<2) return;
+    if(!confirm('Excluir a pasta AV'+kD+'? (ela está vazia)')) return; sD.provas=kD-1; saveSubs(aD);
+    try{ var abD=treeOpenKeys(); renderTree(); treeReopen(abD); }catch(_){} try{ openSubject(curSubjectId); }catch(_){ location.reload(); } toast('Pasta AV'+kD+' excluída'); });
   function bdLerPdf(blob,nome,aid){
     var ov=document.createElement('div'); ov.id='bdPdfLeitor';
     ov.setAttribute('style','position:fixed;inset:0;z-index:99999;background:#3a3a3a;display:flex;flex-direction:column');
