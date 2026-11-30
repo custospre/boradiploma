@@ -166634,7 +166634,7 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
     (function tenta(i){
       if(i>=pastas.length){
         // 30/11/2026: falhou? o login pode ter vencido: renova uma vez e tenta de novo
-        if(!getAtt._renovou){ getAtt._renovou=1; toast('Renovando acesso à nuvem…');
+        if(!getAtt._renovou){ getAtt._renovou=1; toast('Renovando acesso à nuvem… [v279 · '+String(getAtt._erro||'sem resposta')+' · '+String((N.u&&N.u.email)||'?').replace(/^(.).*@/,'$1…@')+']');
           var foi=0, seg=function(){ if(foi) return; foi=1; tenta(0); }; setTimeout(function(){ if(!foi){ foi=1; getAtt._erro='a nuvem não respondeu'; tenta(pastas.length); } },8000);
           return N.sb.auth.refreshSession().then(seg,seg); }
         getAtt._renovou=0; var em=getAtt._erro||''; getAtt._erro='';
