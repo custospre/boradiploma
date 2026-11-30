@@ -166624,6 +166624,8 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
   }
   function getAtt(id,cb){ fileStore('readonly',function(st){ return st.get(id); },function(r){
     var N=window.bdNuvem&&window.bdNuvem(); if(!(r&&r.blob)&&id&&!(N&&N.sb&&N.u)){ setTimeout(function(){ toast('Para abrir este arquivo, entre na sua conta (o arquivo está na nuvem)'); },50); return cb(null); }
+    if(r&&r.blob&&N&&N.sb&&N.u&&id&&!r.noCloudChk){ // 30/11/2026: garante que o arquivo aberto aqui tambem esta na nuvem (outro aparelho consegue abrir)
+      try{ N.sb.storage.from(N.b).upload(N.u.id+'/'+id, r.blob, {contentType:r.type||'application/pdf', upsert:false}).then(function(x){ if(x&&!x.error) toast('PDF enviado para a nuvem ✓'); else if(x&&x.error&&!/exist|Duplicate|409/i.test(String(x.error.message||x.error.statusCode||''))) toast('Nuvem recusou o PDF: '+(x.error.message||'erro')); }).catch(function(){}); }catch(_){} }
     if(r&&r.blob||!N||!N.sb||!N.u||!id) return cb(r||null);
     // 25/11/2026: nao esta no aparelho -> busca na nuvem (pasta da pessoa, depois a do exemplo) e guarda
     toast('Baixando arquivo…');
