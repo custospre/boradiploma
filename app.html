@@ -166639,11 +166639,23 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
           return N.sb.auth.refreshSession().then(seg,seg); }
         getAtt._renovou=0; var em=getAtt._erro||''; getAtt._erro='';
         setTimeout(function(){ toast('Não consegui baixar o arquivo da nuvem'+(em?' ('+em+')':'')+'. Saia e entre de novo na conta.'); },50); return cb(null); }
+      // 30/11/2026: caminho direto (nao depende da parte de login do app, que trava em alguns computadores)
+      var tk=null; try{ var ss=JSON.parse(localStorage.getItem('sb-epumhsiqdxvcboisurvu-auth-token')||'null'); tk=ss&&(ss.access_token||(ss.currentSession&&ss.currentSession.access_token)); }catch(_){}
+      var cli=function(){
       N.sb.storage.from(N.b).download(pastas[i]+'/'+id).then(function(x){
         if(!x||!x.data){ if(x&&x.error) getAtt._erro=String(x.error.message||x.error.statusCode||'erro'); return tenta(i+1); } getAtt._renovou=0;
         var row={id:id,name:nm,type:dx?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'application/pdf',kind:dx?'docx':'pdf',size:x.data.size||0,blob:x.data,added:Date.now()};
         row.novo=1; idbPut(row,function(){ cb(row); });
       }).catch(function(){ tenta(i+1); });
+      };
+      if(!tk) return cli();
+      var ctl=null; try{ ctl=new AbortController(); setTimeout(function(){ try{ ctl.abort(); }catch(_){} },15000); }catch(_){}
+      fetch('https://epumhsiqdxvcboisurvu.supabase.co/storage/v1/object/authenticated/'+N.b+'/'+pastas[i]+'/'+id,{headers:{Authorization:'Bearer '+tk,apikey:'sb_publishable_JW7iq8Kayqkp3OL--TCccg_aTBKOs_S'},signal:ctl&&ctl.signal}).then(function(rs){
+        if(!rs.ok){ getAtt._erro='nuvem '+rs.status; return cli(); }
+        return rs.blob().then(function(bl){ getAtt._renovou=0;
+          var row={id:id,name:nm,type:dx?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'application/pdf',kind:dx?'docx':'pdf',size:bl.size||0,blob:bl,added:Date.now()};
+          idbPut(row,function(){ cb(row); }); });
+      }).catch(function(){ cli(); });
     })(0);
   }); }
   function openAtt(id){ getAtt(id,function(r){ if(!r||!r.blob){ toast('Arquivo não encontrado neste aparelho'); return; }
