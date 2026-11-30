@@ -169857,6 +169857,18 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('sw.js').catch(function (e) { console.log('SW falhou', e); });
+    // 30/11/2026: avisa quando ha versao nova publicada (ao voltar ao app e a cada 10 min)
+    (function(){ var v0=null, avisado=false;
+      function ver(){ return fetch('sw.js?x='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){ var m=t.match(/boradiploma-v\d+/); return m?m[0]:null; }).catch(function(){ return null; }); }
+      function confere(){ if(avisado||!navigator.onLine) return; ver().then(function(v){ if(!v) return; if(!v0){ v0=v; return; } if(v!==v0) mostra(); }); }
+      function mostra(){ avisado=true; var d=document.createElement('div'); d.id='bdNovaVersao';
+        d.setAttribute('style','position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:100000;background:#7a1f2b;color:#fff;padding:10px 12px 10px 16px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center;font:600 15px system-ui,sans-serif;max-width:94vw');
+        d.innerHTML='<span>✨ Nova versão do app</span><button type="button" style="border:0;border-radius:999px;background:#fff;color:#7a1f2b;font-weight:700;padding:8px 14px;cursor:pointer">Atualizar agora</button><button type="button" aria-label="Fechar" style="border:0;background:none;color:#fff;font-size:18px;cursor:pointer">✕</button>';
+        var bs=d.querySelectorAll('button'); bs[0].onclick=function(){ try{ if(typeof flushAll==='function') flushAll(); }catch(_){} setTimeout(function(){ location.reload(); },300); }; bs[1].onclick=function(){ d.remove(); };
+        document.body.appendChild(d); }
+      confere(); setInterval(confere,10*60000);
+      document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') confere(); });
+    })();
   });
 }
 </script>
