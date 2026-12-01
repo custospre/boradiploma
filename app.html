@@ -166753,7 +166753,7 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
               if(!x||x.error||!x.data||!x.data.signedUrl) return tenta(i+1);
               var su=x.data.signedUrl, kk=''; for(var q=0;q<10;q++) kk+='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'.charAt(Math.floor(Math.random()*56));
               var longo=location.origin+'/ver.html#n='+encodeURIComponent(tit)+'&u='+encodeURIComponent(su);
-              var manda=function(lk){ if(noPC){ /* 30/11/2026: no computador so copia; a pessoa cola no WhatsApp ja aberto */
+              var manda=function(lk){ /* 30/11/2026: nome do PDF na mensagem, para saber de qual se trata */ lk='📄 *'+tit.replace(/[_*]+/g,' ').replace(/\s+/g,' ').trim()+'*'+String.fromCharCode(10)+lk; if(noPC){ /* 30/11/2026: no computador so copia; a pessoa cola no WhatsApp ja aberto */
                 var ok=function(){ var cx=document.createElement('div'); cx.setAttribute('style','position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:100001;background:#7a1f2b;color:#fff;border-radius:16px;padding:18px 22px;max-width:92vw;box-shadow:0 10px 40px rgba(0,0,0,.35);font:600 17px system-ui,sans-serif;text-align:center');
                   cx.innerHTML='✅ Link do PDF copiado!<div style="font-weight:400;font-size:15px;margin-top:6px">Vá ao WhatsApp, escolha a conversa e cole com <b>Ctrl+V</b>.</div>'; document.body.appendChild(cx); setTimeout(function(){ cx.remove(); },4500); };
                 try{ navigator.clipboard.writeText(lk).then(ok,function(){ prompt('Copie o link (Ctrl+C):',lk); }); }catch(_){ prompt('Copie o link (Ctrl+C):',lk); }
