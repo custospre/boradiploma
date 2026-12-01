@@ -167550,19 +167550,39 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
     if(!txt){ toast('Nada para compartilhar nesta página'); return; }
     var fb=function(){ var ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); toast('Texto copiado — cole onde quiser (WhatsApp, e-mail…)'); }catch(_){ toast('Não consegui copiar'); } document.body.removeChild(ta); };
     var copia=function(){ try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function(){ toast('Texto copiado — cole onde quiser (WhatsApp, e-mail…)'); },fb); else fb(); }catch(_){ fb(); } };
-    // 30/11/2026: aula/material -> link curto (a?k=) que abre a pagina para ler, com o nome na mensagem
+    // 30/11/2026: aula/material -> gera PDF da aula, sobe para a nuvem e manda link curto do PDF (v?k=)
     var NA=window.bdNuvem&&window.bdNuvem();
     if(viewNote && !viewNote.hidden && NA && NA.sb && NA.u){
-      var kA=''; for(var qA=0;qA<10;qA++) kA+='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'.charAt(Math.floor(Math.random()*56));
-      var pcA=!/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent); toast('Preparando link…');
-      NA.sb.from('links_aula').insert({id:kA,nome:c.title,html:c.html}).then(function(r){
-        if(!r||r.error){ toast('Não consegui criar o link; vou copiar o texto'); copia(); return; }
-        var msg='📝 *'+String(c.title||'Aula').replace(/[_*]+/g,' ').trim()+'*'+String.fromCharCode(10)+location.origin+'/a?k='+kA;
+      var rnd=function(){ var k=''; for(var q=0;q<10;q++) k+='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'.charAt(Math.floor(Math.random()*56)); return k; };
+      var kA=rnd(), pcA=!/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent), titA=String(c.title||'Aula').replace(/[_*]+/g,' ').trim();
+      var erroA=function(m){ toast(m||'Não consegui gerar o PDF; vou copiar o texto'); copia(); };
+      var entrega=function(msg){
         if(pcA){ var okA=function(){ var cx=document.createElement('div'); cx.setAttribute('style','position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:100001;background:#7a1f2b;color:#fff;border-radius:16px;padding:18px 22px;max-width:92vw;box-shadow:0 10px 40px rgba(0,0,0,.35);font:600 17px system-ui,sans-serif;text-align:center');
-            cx.innerHTML='✅ Link da aula copiado!<div style="font-weight:400;font-size:15px;margin-top:6px">Vá ao WhatsApp, escolha a conversa e cole com <b>Ctrl+V</b>.</div>'; document.body.appendChild(cx); setTimeout(function(){ cx.remove(); },4500); };
+            cx.innerHTML='✅ Link do PDF da aula copiado!<div style="font-weight:400;font-size:15px;margin-top:6px">Vá ao WhatsApp, escolha a conversa e cole com <b>Ctrl+V</b>.</div>'; document.body.appendChild(cx); setTimeout(function(){ cx.remove(); },4500); };
           try{ navigator.clipboard.writeText(msg).then(okA,function(){ prompt('Copie (Ctrl+C):',msg); }); }catch(_){ prompt('Copie (Ctrl+C):',msg); } return; }
-        if(navigator.share) navigator.share({text:msg}).catch(function(){}); else { try{ navigator.clipboard.writeText(msg); toast('Link copiado'); }catch(_){ prompt('Copie:',msg); } }
-      },function(){ toast('Não consegui criar o link; vou copiar o texto'); copia(); });
+        // celular: gerar o PDF demora; o aparelho so deixa compartilhar logo apos um toque, entao mostra o botao Enviar
+        var cx=document.createElement('div'); cx.setAttribute('style','position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif');
+        cx.innerHTML='<div style="background:#fff;color:#222;border-radius:16px;padding:18px;max-width:420px;width:100%;text-align:center"><b style="font-size:18px">✅ PDF da aula pronto</b><button type="button" data-e style="display:block;width:100%;margin-top:14px;padding:12px;border:0;border-radius:999px;background:#25d366;color:#fff;font-weight:700;font-size:17px">📤 Enviar</button><button type="button" data-x style="margin-top:8px;border:0;background:none;text-decoration:underline;font-size:15px">Fechar</button></div>';
+        cx.addEventListener('click',function(ev){ if(ev.target===cx||ev.target.closest('[data-x]')){ cx.remove(); return; } if(ev.target.closest('[data-e]')){ cx.remove(); if(navigator.share) navigator.share({text:msg}).catch(function(){}); else { try{ navigator.clipboard.writeText(msg); toast('Link copiado'); }catch(_){ prompt('Copie:',msg); } } } });
+        document.body.appendChild(cx); };
+      var carrega=function(){ return window.html2pdf ? Promise.resolve() : new Promise(function(ok,no){ var sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'; sc.onload=ok; sc.onerror=no; document.head.appendChild(sc); }); };
+      toast('Gerando PDF da aula…');
+      carrega().then(function(){
+        var box=document.createElement('div'); box.setAttribute('style','position:fixed;left:-10000px;top:0;width:760px;background:#fff;color:#111;font-family:Georgia,serif;font-size:15px;line-height:1.55;padding:10px');
+        box.innerHTML=c.html; [].slice.call(box.querySelectorAll('.pdfview,.docview,button,input,select,script')).forEach(function(x){ x.remove(); });
+        [].slice.call(box.querySelectorAll('.pdfatt')).forEach(function(x){ x.setAttribute('style','display:block;padding:8px 10px;border-left:4px solid #7a1f2b;background:#f3e6e6;margin:6px 0'); });
+        document.body.appendChild(box);
+        return window.html2pdf().set({margin:[12,12,14,12],filename:titA+'.pdf',image:{type:'jpeg',quality:0.92},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}}).from(box).outputPdf('blob').then(function(bl){ box.remove(); return bl; },function(e){ box.remove(); throw e; });
+      }).then(function(bl){
+        var aid='aula_'+kA+'.pdf', pasta=NA.u.id+'/'+aid; toast('Enviando PDF…');
+        return NA.sb.storage.from(NA.b).upload(pasta,bl,{contentType:'application/pdf',upsert:true}).then(function(up){
+          if(up&&up.error) throw up.error;
+          return NA.sb.storage.from(NA.b).createSignedUrl(pasta,2592000); }).then(function(x){
+          if(!x||x.error||!x.data||!x.data.signedUrl) throw (x&&x.error)||new Error('link');
+          return NA.sb.from('links_pdf').insert({id:kA,url:x.data.signedUrl,nome:titA}).then(function(r){
+            if(r&&r.error) throw r.error;
+            entrega('📄 *'+titA+'*'+String.fromCharCode(10)+location.origin+'/v?k='+kA); }); });
+      }).catch(function(){ erroA(); });
       return; }
     // se o menu de compartilhar falhar (ex.: texto muito grande), copia o texto em vez de nao fazer nada
     if(navigator.share){ navigator.share({title:c.title, text:txt}).catch(function(e){ if(e&&e.name==='AbortError') return; copia(); }); return; }
