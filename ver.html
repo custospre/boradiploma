@@ -26,5 +26,5 @@ document.getElementById('p').onclick=function(){ if(doc){ z=Math.min(3,z+.25); d
 if(!u||!/^https:\/\/epumhsiqdxvcboisurvu\.supabase\.co\//.test(u)){ box.textContent='Link inválido.'; }
 else { document.getElementById('d').href=u+'&download='+encodeURIComponent(n+'.pdf');
   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  pdfjsLib.getDocument(u).promise.then(function(d){ doc=d; desenha(); }).catch(function(){ box.textContent='Este link expirou ou o arquivo não está mais disponível. Peça um novo link para quem enviou.'; }); }
+  pdfjsLib.getDocument({url:u,isEvalSupported:false}).promise.then(function(d){ doc=d; desenha(); }).catch(function(){ box.textContent='Este link expirou ou o arquivo não está mais disponível. Peça um novo link para quem enviou.'; }); }
 </script></body></html>

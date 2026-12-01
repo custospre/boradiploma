@@ -166774,7 +166774,7 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
       var z=parseInt(b.getAttribute('data-zm'),10); if(z&&doc){ zoom=Math.min(3,Math.max(0.6,zoom+z*0.25)); desenha(); } });
     document.addEventListener('keydown',esc_,true); document.body.appendChild(ov);
     var bytesPdf=null; try{ blob.arrayBuffer().then(function(x){ bytesPdf=x; }); }catch(_){}
-    loadPdfJs().then(function(lib){ return blob.arrayBuffer().then(function(buf){ return lib.getDocument({data:buf}).promise; }); })
+    loadPdfJs().then(function(lib){ return blob.arrayBuffer().then(function(buf){ return lib.getDocument({data:buf,isEvalSupported:false}).promise; }); })
       .then(function(d){ doc=d; desenha(); })
       .catch(function(){ box.textContent='Não consegui abrir este PDF. Confira a internet e tente de novo.'; });
   }
@@ -166794,7 +166794,7 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
   function pdfToText(blob){
     return loadPdfJs().then(function(lib){
       return blob.arrayBuffer().then(function(buf){
-        return lib.getDocument({data:buf}).promise.then(function(pdf){
+        return lib.getDocument({data:buf,isEvalSupported:false}).promise.then(function(pdf){
           var out=[], chain=Promise.resolve();
           for(var i=1;i<=pdf.numPages;i++){ (function(n){ chain=chain.then(function(){ return pdf.getPage(n).then(function(pg){ return pg.getTextContent().then(function(tc){
             var t='';
@@ -167544,6 +167544,78 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
     var vi=document.getElementById('view-index');
     return {title:'BoraDiploma', html:(vi?vi.innerHTML:''), text:'BoraDiploma'};
   }
+  // ---- Compartilhar aula: gera um PDF da página (em pedaços, para aula longa não sair em branco) ----
+  function limpaParaPdf(html){
+    var d=new DOMParser().parseFromString('<body>'+html+'</body>','text/html'); // documento inerte: nada é executado aqui
+    [].slice.call(d.body.querySelectorAll('script,style,iframe,object,embed,link,meta,input,select,textarea,button,.pdfview,.docview')).forEach(function(x){ x.remove(); });
+    [].slice.call(d.body.querySelectorAll('*')).forEach(function(el){ [].slice.call(el.attributes).forEach(function(a){ if(/^on/i.test(a.name)||a.name==='contenteditable'||/^\s*javascript:/i.test(a.value)) el.removeAttribute(a.name); }); });
+    return d.body.innerHTML;
+  }
+  // cada pedaço vira uma folha: a folha A4 tem 703 x 1024 px úteis com as margens usadas abaixo
+  function montaPdf(w,html){
+    var d=w.document, C=d.getElementById('c'); C.innerHTML=html;
+    var fotos=[].slice.call(C.querySelectorAll('img')).map(function(im){ return im.complete?null:new Promise(function(ok){ im.onload=im.onerror=ok; setTimeout(ok,8000); }); });
+    return Promise.all(fotos).then(function(){
+      var FOLHA=1005, BLOCO=/^(address|article|aside|blockquote|center|details|div|dl|figure|h[1-6]|hr|ol|p|pre|section|table|ul)$/i;
+      // junta texto solto em linhas (blocos), para medir a altura certa de cada uma
+      function emLinhas(pai){
+        var linha=null;
+        [].slice.call(pai.childNodes).forEach(function(n){
+          if(n.nodeType===1&&BLOCO.test(n.tagName)){ linha=null; return; }
+          if(n.nodeType===1&&n.tagName==='BR'){ if(linha){ n.remove(); linha=null; } else { var v=d.createElement('div'); pai.insertBefore(v,n); v.appendChild(n); } return; }
+          if(!linha){ if(n.nodeType!==1&&!(n.nodeType===3&&n.textContent.trim())) return; linha=d.createElement('div'); pai.insertBefore(linha,n); }
+          linha.appendChild(n);
+        });
+      }
+      var origem=d.createElement('div'); while(C.firstChild) origem.appendChild(C.firstChild);
+      var pedacos=[], atual=null;
+      function novaFolha(){ var ant=atual; atual=d.createElement('div'); atual.className='folha'; C.appendChild(atual); pedacos.push(atual);
+        // título não fica sozinho no pé da folha
+        var u=ant&&ant.lastElementChild; if(u&&/^H[1-6]$/.test(u.tagName)&&ant.children.length>1) atual.appendChild(u); }
+      function poe(n){
+        if(!atual) novaFolha();
+        atual.appendChild(n);
+        if(atual.offsetHeight<=FOLHA) return; // coube na folha
+        var alto=n.offsetHeight; n.remove();
+        // bloco maior que uma folha (texto colado dentro de uma caixa só), ou comprido com muita sobra na folha
+        // (artigo de lei): abre o bloco e distribui o que há dentro
+        var dividir=alto>FOLHA||(alto>300&&FOLHA-atual.offsetHeight>250);
+        if(dividir&&/^(ol|ul)$/i.test(n.tagName)&&n.children.length>1){ var ini=parseInt(n.getAttribute('start'),10)||1;
+          [].slice.call(n.children).forEach(function(li,i){ var um=n.cloneNode(false); if(/^ol$/i.test(n.tagName)) um.setAttribute('start',ini+i); um.style.margin='0'; um.appendChild(li); poe(um); }); return; }
+        if(dividir&&/^(article|blockquote|center|div|section)$/i.test(n.tagName)&&[].some.call(n.children,function(f){ return BLOCO.test(f.tagName)||f.tagName==='BR'; })){
+          emLinhas(n); [].slice.call(n.children).forEach(poe); return; }
+        // não coube no que sobrou: vai para a folha seguinte (o que não dá para dividir é cortado pelo próprio gerador)
+        if(atual.children.length&&!(atual.children.length===1&&/^H[1-6]$/.test(atual.firstElementChild.tagName))) novaFolha();
+        atual.appendChild(n);
+      }
+      emLinhas(origem);
+      [].slice.call(origem.children).forEach(poe);
+      C.textContent='';
+      if(!pedacos.length) throw new Error('vazio');
+      // as opções precisam ser criadas dentro do quadro (o html2pdf não reconhece listas vindas de fora)
+      var O=w.JSON.parse(JSON.stringify({margin:[12,12,14,12],image:{type:'jpeg',quality:0.72},html2canvas:{scale:1.4,backgroundColor:'#ffffff',useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}}));
+      var W=w.html2pdf().set(O).from(pedacos[0]).toPdf();
+      pedacos.slice(1).forEach(function(x){ W=W.get('pdf').then(function(p){ p.addPage(); }).from(x).toContainer().toCanvas().toPdf(); });
+      return W.outputPdf('blob');
+    });
+  }
+  // o PDF é montado num quadro separado (o visual do app atrapalha e o PDF sai em branco)
+  function geraPdfDaPagina(html){
+    return new Promise(function(ok,no){
+      var fr=document.createElement('iframe'), fim=false;
+      fr.setAttribute('aria-hidden','true'); fr.setAttribute('style','position:fixed;left:0;top:0;width:820px;height:1100px;border:0;z-index:-1;opacity:0;pointer-events:none');
+      var limite=setTimeout(function(){ acaba(null,new Error('tempo')); },300000);
+      function acaba(b,e){ if(fim) return; fim=true; clearTimeout(limite); fr.remove(); if(b) ok(b); else no(e||new Error('pdf')); }
+      document.body.appendChild(fr);
+      var d=fr.contentDocument; d.open();
+      d.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>body{margin:0;background:#fff;color:#111;font-family:Georgia,serif;font-size:15px;line-height:1.55}#c{width:703px}.folha{box-sizing:border-box;width:100%;padding:0 4px;overflow:hidden;overflow-wrap:break-word}.folha *{max-width:100%!important;box-sizing:border-box}pre,.folha [style*="nowrap"]{white-space:pre-wrap!important}img{max-width:100%;height:auto!important;max-height:960px;object-fit:contain}table{border-collapse:collapse}td,th{border:1px solid #bbb;padding:3px 5px}.pdfatt{display:block;padding:8px 10px;border-left:4px solid #7a1f2b;background:#f3e6e6;margin:6px 0}.pdfatt span{margin-right:6px}</style></head><body><div id="c"></div></body></html>');
+      d.close();
+      var s=d.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+      s.onerror=function(){ acaba(null,new Error('cdn')); };
+      s.onload=function(){ try{ montaPdf(fr.contentWindow,limpaParaPdf(html)).then(function(b){ return b.arrayBuffer(); }).then(function(buf){ acaba(new Blob([buf],{type:'application/pdf'})); },function(e){ acaba(null,e); }); }catch(e){ acaba(null,e); } };
+      d.head.appendChild(s);
+    });
+  }
   var shareBtn=document.getElementById('shareBtn');
   if(shareBtn) shareBtn.addEventListener('click',function(){
     var c=activeContent(), txt=(c.text||'').trim();
@@ -167565,16 +167637,8 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
         cx.innerHTML='<div style="background:#fff;color:#222;border-radius:16px;padding:18px;max-width:420px;width:100%;text-align:center"><b style="font-size:18px">✅ PDF da aula pronto</b><button type="button" data-e style="display:block;width:100%;margin-top:14px;padding:12px;border:0;border-radius:999px;background:#25d366;color:#fff;font-weight:700;font-size:17px">📤 Enviar</button><button type="button" data-x style="margin-top:8px;border:0;background:none;text-decoration:underline;font-size:15px">Fechar</button></div>';
         cx.addEventListener('click',function(ev){ if(ev.target===cx||ev.target.closest('[data-x]')){ cx.remove(); return; } if(ev.target.closest('[data-e]')){ cx.remove(); if(navigator.share) navigator.share({text:msg}).catch(function(){}); else { try{ navigator.clipboard.writeText(msg); toast('Link copiado'); }catch(_){ prompt('Copie:',msg); } } } });
         document.body.appendChild(cx); };
-      // gera o PDF num quadro separado (o visual do app atrapalhava e o PDF saia em branco)
-      var geraPdf=function(html){ return new Promise(function(ok,no){
-        var fr=document.createElement('iframe'); fr.setAttribute('style','position:fixed;left:0;top:0;width:820px;height:1100px;border:0;z-index:-1;opacity:0;pointer-events:none');
-        var cbn='bdPdfCb'+Date.now(), tmo=setTimeout(function(){ if(window[cbn]) window[cbn](null,new Error('tempo')); },60000);
-        window[cbn]=function(b,e){ clearTimeout(tmo); delete window[cbn]; if(!b){ fr.remove(); return no(e||new Error('pdf')); } b.arrayBuffer().then(function(buf){ fr.remove(); ok(new Blob([buf],{type:'application/pdf'})); },function(er){ fr.remove(); no(er); }); };
-        window.__bdHtml=html;
-        fr.srcdoc='<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff;color:#111;font-family:Georgia,serif;font-size:15px;line-height:1.55}#c{width:760px;padding:10px}img{max-width:100%;height:auto}table{border-collapse:collapse}td,th{border:1px solid #bbb;padding:3px 5px}.pdfatt{display:block;padding:8px 10px;border-left:4px solid #7a1f2b;background:#f3e6e6;margin:6px 0}button,input,select,.pdfview,.docview{display:none!important}</style></head><body><div id="c"></div><script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"><\/script><script>var C=document.getElementById("c");C.innerHTML=parent.__bdHtml;var O={margin:[12,12,14,12],image:{type:"jpeg",quality:0.72},html2canvas:{scale:1.4,backgroundColor:"#ffffff",useCORS:true},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css","legacy"]}};var G=[],g=null,h=0;[].slice.call(C.childNodes).forEach(function(n){var hh=(n.nodeType===1?n.offsetHeight:20)||20;if(!g||h+hh>3000){g=document.createElement("div");g.style.cssText="width:760px;padding:0 10px";G.push(g);h=0;}g.appendChild(n);h+=hh;});C.innerHTML="";G.forEach(function(x){C.appendChild(x);});var W=html2pdf().set(O).from(G[0]).toPdf();G.slice(1).forEach(function(x){W=W.get("pdf").then(function(p){p.addPage();}).from(x).toContainer().toCanvas().toPdf();});W.outputPdf("blob").then(function(b){parent["'+cbn+'"](b)},function(e){parent["'+cbn+'"](null,e)});<\/script></body></html>';
-        document.body.appendChild(fr); }); };
       toast('Gerando PDF da aula…');
-      geraPdf(c.html).then(function(bl){
+      geraPdfDaPagina(c.html).then(function(bl){
         var aid='aula_'+kA+'.pdf', pasta=NA.u.id+'/'+aid; toast('Enviando PDF…');
         return NA.sb.storage.from(NA.b).upload(pasta,bl,{contentType:'application/pdf',upsert:true}).then(function(up){
           if(up&&up.error) throw up.error;
@@ -168113,7 +168177,7 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
     var _anxOrig={};
     function pdfPaginas(blob){
       return loadPdfJs().then(function(lib){ return blob.arrayBuffer().then(function(buf){
-        return lib.getDocument({data:buf}).promise.then(function(pdf){
+        return lib.getDocument({data:buf,isEvalSupported:false}).promise.then(function(pdf){
           var out=[], ch=Promise.resolve();
           for(var i=1;i<=pdf.numPages;i++){ (function(n){ ch=ch.then(function(){ return pdf.getPage(n).then(function(pg){
             var v1=pg.getViewport({scale:1}), s=Math.min(2,1400/(v1.width||600)), vp=pg.getViewport({scale:s});
