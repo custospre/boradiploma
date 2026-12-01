@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>📝 Aula compartilhada pelo BoraDiploma</title>
+<meta property="og:title" content="📝 Aula compartilhada pelo BoraDiploma"><meta property="og:description" content="Toque para ler">
+<style>
+body{margin:0;background:#f4f1ec;color:#222;font-family:Georgia,"Segoe UI",serif}
+.top{position:sticky;top:0;display:flex;align-items:center;gap:8px;padding:8px 10px;background:#7a1f2b;color:#fff;z-index:2;font-family:system-ui,sans-serif}
+.top b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.top a{flex:none;border-radius:999px;background:#fff;color:#7a1f2b;font-weight:700;font-size:15px;padding:7px 12px;text-decoration:none}
+#c{max-width:820px;margin:14px auto;background:#fffdf9;border:1px solid #e3d6d6;border-radius:14px;padding:18px 20px;line-height:1.6;font-size:17px;overflow-wrap:anywhere}
+#c img{max-width:100%;height:auto}#c table{border-collapse:collapse;max-width:100%;display:block;overflow-x:auto}#c td,#c th{border:1px solid #ccc;padding:4px 6px}
+#c .pdfatt{display:block;padding:10px 12px;border-left:4px solid #7a1f2b;background:#f3e6e6;border-radius:8px;margin:8px 0;font-family:system-ui,sans-serif}
+.rod{text-align:center;padding:14px;color:#777;font-size:14px;font-family:system-ui,sans-serif}.rod a{color:#7a1f2b}
+</style></head><body>
+<div class="top"><a href="/app.html">← App</a><b id="t">Aula</b></div>
+<div id="c">Abrindo…</div>
+<div class="rod">Compartilhado pelo <a href="/c">BoraDiploma</a> · app do estudante</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script>
+// 30/11/2026: mostra a aula/material compartilhado (copia feita na hora do compartilhar)
+var k=new URLSearchParams(location.search).get('k'), c=document.getElementById('c');
+function falha(){ c.textContent='Este link não existe ou foi removido. Peça um novo link para quem enviou.'; }
+if(!k) falha(); else {
+  var sb=supabase.createClient('https://epumhsiqdxvcboisurvu.supabase.co','sb_publishable_JW7iq8Kayqkp3OL--TCccg_aTBKOs_S',{auth:{persistSession:false,autoRefreshToken:false}});
+  sb.rpc('aula_link',{k:k}).then(function(r){ var d=r&&r.data&&r.data[0]; if(!d||!d.html) return falha();
+    document.getElementById('t').textContent=d.nome||'Aula'; document.title=(d.nome||'Aula')+' · BoraDiploma';
+    c.innerHTML=DOMPurify.sanitize(d.html,{FORBID_TAGS:['style','form','input','button','iframe'],FORBID_ATTR:['contenteditable']});
+    [].slice.call(c.querySelectorAll('a[href]')).forEach(function(a){ a.target='_blank'; a.rel='noopener'; });
+  },falha);
+}
+</script></body></html>
