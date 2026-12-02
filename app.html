@@ -166793,8 +166793,10 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
         // 02/12/2026 (teste): manda o PRÓPRIO ARQUIVO PDF (em 30/11 o WhatsApp não abriu o arquivo vindo do celular; por isso o 🔗 segue mandando link)
         var tit2=String(nome||'PDF').replace(/\.pdf$/i,''), nm2=tit2.replace(/[:*?<>|#%&]+/g,' ').trim()+'.pdf', fl2=null;
         try{ fl2=new File([bytesPdf||blob],nm2,{type:'application/pdf',lastModified:Date.now()}); }catch(_){}
-        if(fl2&&navigator.canShare&&navigator.canShare({files:[fl2]})){ navigator.share({files:[fl2]}).catch(function(){}); }
-        else { var u2=URL.createObjectURL(blob), a2=document.createElement('a'); a2.href=u2; a2.download=nm2; document.body.appendChild(a2); a2.click(); a2.remove(); setTimeout(function(){ URL.revokeObjectURL(u2); },5000); toast('Este aparelho não compartilha arquivo; cópia salva em Downloads'); }
+        // 02/12/2026: no computador a janela de compartilhar do Windows atrapalha (não fecha com Esc e reabre o WhatsApp); lá o 📎 só BAIXA o arquivo
+        var celu2=/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
+        if(celu2&&fl2&&navigator.canShare&&navigator.canShare({files:[fl2]})){ navigator.share({files:[fl2]}).catch(function(){}); }
+        else { var u2=URL.createObjectURL(blob), a2=document.createElement('a'); a2.href=u2; a2.download=nm2; document.body.appendChild(a2); a2.click(); a2.remove(); setTimeout(function(){ URL.revokeObjectURL(u2); },5000); toast(celu2?'Este aparelho não compartilha arquivo; cópia salva em Downloads':'PDF baixado em Downloads. Arraste o arquivo para a conversa do WhatsApp.'); }
         return; }
       if(b.getAttribute('data-pr')){ if(!doc){ toast('Espere o PDF abrir'); return; }
         var st=document.createElement('style'); st.id='bdPdfPrint'; st.textContent='@media print{body>*:not(#bdPdfLeitor){display:none!important}#bdPdfLeitor{position:static!important;background:#fff!important;display:block!important}#bdPdfLeitor>div:first-child,#bdPdfLeitor>style{display:none!important}#bdPdfLeitor [data-pg]{overflow:visible!important;padding:0!important}#bdPdfLeitor canvas{width:100%!important;height:auto!important;box-shadow:none!important;margin:0!important;page-break-after:always;break-after:page}}';
