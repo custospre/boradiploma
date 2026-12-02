@@ -167637,6 +167637,27 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
       d.head.appendChild(s);
     });
   }
+  // ---- 02/12/2026: apaga da nuvem os PDFs de aula compartilhados ha mais de 35 dias (o link vale 30) ----
+  // So mexe em arquivos chamados aula_<10 letras ou numeros>.pdf da pasta da propria pessoa; anexos e outros arquivos nao sao tocados.
+  function limpaPdfsAulaAntigos(){
+    try{
+      var N=window.bdNuvem&&window.bdNuvem(); if(!N||!N.sb||!N.u) return;
+      var ag=Date.now(), ult=0; try{ ult=Number(localStorage.getItem('bd_limpa_pdf')||'0')||0; }catch(_){}
+      if(ag-ult<86400000) return;
+      try{ localStorage.setItem('bd_limpa_pdf',String(ag)); }catch(_){}
+      var pasta=N.u.id, st=N.sb.storage.from(N.b);
+      st.list(pasta,{limit:1000}).then(function(r){
+        var velhos=((r&&r.data)||[]).filter(function(o){ return /^aula_[A-Za-z0-9]{10}\.pdf$/.test(o.name||'') && o.created_at && ag-Date.parse(o.created_at)>35*86400000; });
+        if(!velhos.length) return;
+        st.remove(velhos.map(function(o){ return pasta+'/'+o.name; })).then(function(x){
+          if(x&&x.error) return;
+          velhos.forEach(function(o){ try{ N.sb.from('links_pdf').delete().eq('id',o.name.slice(5,15)).then(function(){},function(){}); }catch(_){} });
+        },function(){});
+      },function(){});
+    }catch(_){}
+  }
+  window.bdLimpaPdfsAula=limpaPdfsAulaAntigos;
+  setTimeout(limpaPdfsAulaAntigos,40000); setTimeout(limpaPdfsAulaAntigos,120000);
   var shareBtn=document.getElementById('shareBtn');
   if(shareBtn) shareBtn.addEventListener('click',function(){
     var c=activeContent(), txt=(c.text||'').trim();
@@ -167666,7 +167687,7 @@ html.rib-tudo body:has(#view-note:not([hidden])) .ribSep{display:block;width:2px
           if(!x||x.error||!x.data||!x.data.signedUrl) throw (x&&x.error)||new Error('link');
           return NA.sb.from('links_pdf').insert({id:kA,url:x.data.signedUrl,nome:titA}).then(function(r){
             if(r&&r.error) throw r.error;
-            fimA(); entrega('📄 *'+titA+'*'+String.fromCharCode(10)+location.origin+'/v?k='+kA); }); });
+            fimA(); entrega('📄 *'+titA+'*'+String.fromCharCode(10)+location.origin+'/v?k='+kA); setTimeout(limpaPdfsAulaAntigos,3000); }); });
       }).catch(function(){ erroA(); });
       return; }
     // se o menu de compartilhar falhar (ex.: texto muito grande), copia o texto em vez de nao fazer nada
@@ -170021,7 +170042,7 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 <!-- ===== BoraDiploma: login (Supabase) - Fase 1 ===== -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <style id="gd-auth-css">
 #gd-auth{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;
   background:var(--bg,#f5f3ee);padding:20px;overflow:auto}
