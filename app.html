@@ -166817,7 +166817,7 @@ body:has(#view-note:not([hidden])) .bar-in{background:#fff;border-bottom:1px sol
     function fecha(){ document.removeEventListener('keydown',esc_,true); if(ov.parentNode) ov.parentNode.removeChild(ov); try{ doc&&doc.destroy(); }catch(e){} }
     function esc_(e){ if(e.key==='Escape'){ e.preventDefault(); fecha(); } }
     function desenha(){
-      box.innerHTML=''; var larg=Math.max(200,(box.clientWidth||window.innerWidth)-16)*zoom, dpr=Math.min(window.devicePixelRatio||1,2), chain=Promise.resolve();
+      box.innerHTML=''; var larg=Math.max(200,Math.min((box.clientWidth||window.innerWidth)-16,820))*zoom, /* 02/12/2026: largura de folha A4 na tela, como os relatorios do LumKPI */ dpr=Math.min(window.devicePixelRatio||1,2), chain=Promise.resolve();
       for(var i=1;i<=doc.numPages;i++){ (function(n){ var cv=document.createElement('canvas'); cv.style.cssText='display:block;margin:0 auto 8px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)'; box.appendChild(cv);
         chain=chain.then(function(){ return doc.getPage(n).then(function(pg){ var v1=pg.getViewport({scale:1}), sc=larg/v1.width, vp=pg.getViewport({scale:sc*dpr});
           cv.width=vp.width; cv.height=vp.height; cv.style.width=(vp.width/dpr)+'px'; cv.style.height=(vp.height/dpr)+'px';
