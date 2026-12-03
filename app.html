@@ -171270,10 +171270,21 @@ if ('serviceWorker' in navigator) {
     }).catch(function(e){ cb('Não consegui ativar: ' + ((e && e.message) || e)); });
   };
   var lembTimer = null;
+  // 03/12/2026: a cada abertura confere a assinatura de avisos deste aparelho; se o celular renovou/perdeu, assina de novo e recadastra no servidor
+  var pushConferido = false;
+  function pushReconfere(){
+    if(pushConferido || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window) || Notification.permission !== 'granted') return;
+    pushConferido = true;
+    navigator.serviceWorker.getRegistration().then(function(reg){ if(!reg) return null; return reg.pushManager.getSubscription().then(function(sub){ return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUB) }); }); }).then(function(sub){
+      if(!sub) return; var j = sub.toJSON(); try{ lsSet('bd_push_ok', currentUser.id); }catch(_){}
+      sb.rpc('salvar_push', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_aparelho: (navigator.userAgent || '').slice(0, 150) }).then(function(){}, function(){});
+    }).catch(function(){});
+  }
   window.bdSyncLembretes = function(){
     clearTimeout(lembTimer);
     lembTimer = setTimeout(function(){
       if(!sb || !currentUser) return;
+      pushReconfere();
       var raw = []; try{ raw = JSON.parse(localStorage.getItem(LS_KEY) || '[]'); }catch(e){}
       var ag = (raw || []).filter(function(x){ return x && x.kind === 'agenda'; })[0];
       var itens = [], agora = Date.now();
