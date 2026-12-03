@@ -571,7 +571,7 @@
     }).catch(function(e){ onerr(String(e)); });
   }
 
-  // manda de novo o link de quem ja esta liberado (mesmo link; o teste volta a contar 15 dias)
+  // manda de novo o link de quem ja esta liberado (mesmo link; o acesso continua sem prazo)
   function reenviarLink(b){
     if(b._go){ var g=b._go; b._go=null; g(); return; }
     var uid=b.getAttribute('data-relink'), nome=b.getAttribute('data-nome'), wa=b.getAttribute('data-wa');
