@@ -126,6 +126,13 @@
       <div class="total" id="tot-aguard"></div>
     </div>
     <div class="card">
+      <h1 style="font-size:17px;margin:0 0 6px">🎯 Contatos (pedidos de acesso)</h1>
+      <p class="hint">Todos que pediram acesso, com a escola/faculdade. Não somem ao liberar. Anote o andamento de cada um.</p>
+      <label style="display:flex;gap:6px;align-items:center;margin:4px 0 8px;font-size:14px"><input type="checkbox" id="ct-so-ind" style="width:auto"> Só quem quer indicar</label>
+      <div id="contatos"><div class="empty">Carregando...</div></div>
+      <div class="total" id="tot-cont"></div>
+    </div>
+    <div class="card">
       <h1 style="font-size:17px;margin:0 0 6px">Testes acabando</h1>
       <p class="hint">Quem tem 5 dias ou menos de teste. Toque pra mandar um lembrete no WhatsApp.</p>
       <div id="acabando"><div class="empty">—</div></div>
@@ -294,8 +301,10 @@
     Promise.all([
       sb.from('perfis').select('user_id,nome,whatsapp,email,created_at'),
       sb.from('billing').select('user_id,email,aprovado,active,trial_ends_at,status'),
-      sb.from('pedidos').select('*').order('created_at')
+      sb.from('pedidos').select('*').order('created_at'),
+      sb.from('contatos').select('*').order('criado_em', { ascending: false })
     ]).then(function(res){
+      _contatos = (res[3] && res[3].data) || []; renderContatos();
       var perfis = (res[0].data)||[]; var bills = (res[1].data)||[];
       var peds = (res[2] && res[2].data) || [];
       var bmap = {}; bills.forEach(function(b){ bmap[b.user_id]=b; });
@@ -328,6 +337,34 @@
   }
 
   var _ini = 0; // numeracao dos pendentes continua depois dos pedidos
+  // 03/12/2026: lista de contatos (pedidos de acesso guardados para tentar vendas)
+  var _contatos = [];
+  function renderContatos(){
+    var el = document.getElementById('contatos'); if(!el) return;
+    var so = (document.getElementById('ct-so-ind')||{}).checked;
+    var lista = _contatos.filter(function(c){ return !so || c.indicar; });
+    total('tot-cont', lista.length);
+    if(!lista.length){ el.innerHTML = '<div class="empty">' + (so ? 'Ninguém marcou que quer indicar ainda.' : 'Nenhum contato ainda.') + '</div>'; return; }
+    el.innerHTML = lista.map(function(c){
+      var wl = waLink(c.whatsapp);
+      return '<div class="row" style="flex-wrap:wrap"><div class="grow"><div class="nome">' + esc(c.nome||'(sem nome)')
+        + (c.app==='escola' ? ' <span style="background:#1f4e8c;color:#fff;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:600">🏫 Escola</span>' : '')
+        + (c.indicar ? ' <span style="background:#c9a24a;color:#1f1b16;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700">🎯 Quer indicar</span>' : '') + '</div>'
+        + '<div class="meta">' + (c.instituicao ? ('🏛 ' + esc(c.instituicao) + ' · ') : '') + (c.whatsapp ? (wl ? ('<a href="' + wl + '" target="_blank">' + esc(c.whatsapp) + '</a>') : esc(c.whatsapp)) : '') + (c.criado_em ? (' · ' + fmtData(c.criado_em)) : '') + '</div>'
+        + '<input type="text" data-ctsit="' + c.id + '" value="' + esc(c.situacao||'') + '" maxlength="300" placeholder="Anotação (ex.: falei com a coordenação em 05/12)" style="margin-top:6px;width:100%">'
+        + '</div><button class="btn-rev" data-ctdel="' + c.id + '">Excluir</button></div>';
+    }).join('');
+    el.querySelectorAll('[data-ctsit]').forEach(function(inp){ inp.addEventListener('change', function(){
+      var id = +inp.getAttribute('data-ctsit'); inp.style.outline = '2px solid #c9a24a';
+      sb.from('contatos').update({ situacao: inp.value.trim().slice(0,300) || null }).eq('id', id).then(function(r){ inp.style.outline = (r && r.error) ? '2px solid #a33' : '2px solid #2f7a45'; setTimeout(function(){ inp.style.outline=''; }, 1500); var c = _contatos.filter(function(x){ return x.id===id; })[0]; if(c) c.situacao = inp.value; });
+    }); });
+    el.querySelectorAll('[data-ctdel]').forEach(function(b){ b.addEventListener('click', function(){
+      if(!confirm('Excluir este contato da lista?')) return;
+      var id = +b.getAttribute('data-ctdel'); b.disabled = true;
+      sb.from('contatos').delete().eq('id', id).then(function(){ _contatos = _contatos.filter(function(x){ return x.id!==id; }); renderContatos(); });
+    }); });
+  }
+  (function(){ var so = document.getElementById('ct-so-ind'); if(so) so.addEventListener('change', renderContatos); })();
   function render(elId, lista, pendente){
     var el = document.getElementById(elId);
     var ini = pendente ? _ini : 0;
@@ -428,9 +465,9 @@
     el.innerHTML = lista.map(function(it, i){
       var wl = waLink(it.whatsapp);
       var contato = it.whatsapp ? (wl?('<a href="'+wl+'" target="_blank">WhatsApp: '+esc(it.whatsapp)+'</a>'):('WhatsApp: '+esc(it.whatsapp))) : '';
-      return '<div class="row"><div class="grow"><div class="nome">'+numero(i)+esc(it.nome||'(sem nome)')+(it.app==='escola'?' <span style="background:#1f4e8c;color:#fff;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:600">🏫 Escola</span>':'')+'</div>'+
+      return '<div class="row"><div class="grow"><div class="nome">'+numero(i)+esc(it.nome||'(sem nome)')+(it.app==='escola'?' <span style="background:#1f4e8c;color:#fff;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:600">🏫 Escola</span>':'')+(it.indicar?' <span style="background:#c9a24a;color:#1f1b16;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700">🎯 Quer indicar</span>':'')+'</div>'+(it.instituicao?'<div class="meta">🏛 '+esc(it.instituicao)+'</div>':'')+
              '<div class="meta">'+contato+(it.created_at?(' · '+fmtData(it.created_at)):'')+'</div></div>'+
-             '<button class="btn-lib" data-ped="'+esc(it.id)+'" data-wa="'+esc(it.whatsapp||'')+'" data-nome="'+esc(it.nome||'')+'" data-app="'+esc(it.app||'')+'">Liberar</button> <button class="btn-rev" data-delped="'+esc(it.id)+'">Excluir</button></div>';
+             '<button class="btn-lib" data-ped="'+esc(it.id)+'" data-wa="'+esc(it.whatsapp||'')+'" data-nome="'+esc(it.nome||'')+'" data-app="'+esc(it.app||'')+'" data-ind="'+(it.indicar?'1':'')+'" data-inst="'+esc(it.instituicao||'')+'">Liberar</button> <button class="btn-rev" data-delped="'+esc(it.id)+'">Excluir</button></div>';
     }).join('');
     el.querySelectorAll('[data-ped]').forEach(function(b){ b.addEventListener('click', function(){ criarDoPedido(b); }); });
     el.querySelectorAll('[data-delped]').forEach(function(b){ b.addEventListener('click', function(){
@@ -439,13 +476,13 @@
     }); });
   }
   // depois de gerar o link, o proprio botao vira "Enviar no WhatsApp" (o clique abre a conversa da pessoa)
-  function prontoWhats(b, wa, nome, link, depois){
+  function prontoWhats(b, wa, nome, link, depois, extra){
     if(!waDigits(wa)){
       var dig = prompt((nome||'Esta pessoa')+' nao tem WhatsApp cadastrado.\n\nDigite o WhatsApp dela (com DDD) para abrir a conversa com o link pronto:', '');
       if(dig && waDigits(dig)) wa = dig;
     }
     if(!waDigits(wa)){ abrirWhats(wa, nome, link); depois(); return; }   // sem numero: copia a mensagem
-    var msg = msgAcesso(nome, link);
+    var msg = msgAcesso(nome, link) + (extra || '');
     // um clique so: o navegador ainda deixa abrir logo depois do clique; se bloquear, o botao vira 'Enviar no WhatsApp'
     if(abrirConversa(waDigits(wa), msg)){
       b.disabled = false; b.textContent = '✓ Enviado'; depois(); return;
@@ -457,7 +494,8 @@
 
   function criarDoPedido(b){
     if(b._go){ var g=b._go; b._go=null; g(); return; }
-    var id=b.getAttribute('data-ped'), nome=b.getAttribute('data-nome'), wa=b.getAttribute('data-wa'), escola=false; // 25/11: Escola abandonado, todo pedido vai para a Faculdade
+    var id=b.getAttribute('data-ped'), nome=b.getAttribute('data-nome'), wa=b.getAttribute('data-wa'), escola=(b.getAttribute('data-app')==='escola'); // 03/12/2026: as duas versoes abertas para teste; pedido da Escola recebe o link da Escola
+    var extra = b.getAttribute('data-ind') ? msgIndicar(b.getAttribute('data-inst')) : '';
     b.disabled=true; b.textContent='Gerando...';
     // pedido sem numero (a pessoa pediu pelo proprio WhatsApp): cria a conta com um e-mail interno
     // e mostra o link pra voce copiar e colar na conversa dela
@@ -467,7 +505,7 @@
       if(escola) link = linkEscola(link);
       else mandarExemplo(uid ? { alvo: uid } : { wa: wa }, function(){});
       sb.from('pedidos').delete().eq('id', id).then(function(){}, function(){});
-      prontoWhats(b, wa, nome, link, carregar);
+      prontoWhats(b, wa, nome, link, carregar, extra);
     }, function(msg){ alert('Erro: '+msg); b.disabled=false; b.textContent='Liberar'; });
   }
 
@@ -481,6 +519,12 @@
   function fecharPre(w){ try{ if(w) w.close(); }catch(e){} }
   // mensagem curta de acesso (a mesma em todos os envios)
   function linkEscola(link){ return String(link||'').replace(/^https?:\/\/[^?#]*\/entrar\.html/, 'https://escola.boradiploma.com.br/entrar.html'); }
+  // 03/12/2026: quem marcou que quer apresentar o app para a escola/faculdade recebe junto a apresentacao de uma pagina
+  function msgIndicar(inst){
+    return '\n\n🎁 *Obrigado por querer apresentar o BoraDiploma' + (inst ? (' para ' + inst) : ' para a sua escola/faculdade') + '!*\n'
+      + 'Aqui está uma apresentação de uma página para mostrar à coordenação:\nhttps://faculdade.boradiploma.com.br/apresentacao.html\n\n'
+      + 'Se a instituição fechar com a gente, você ganha um presente especial. Qualquer dúvida, é só responder aqui. 🙌';
+  }
   function msgAcesso(nome, link){
     // 24/11/2026: a Faculdade mudou para faculdade.boradiploma.com.br (endereco que nenhum app antigo "pega")
     link = String(link||'').replace(/^https:\/\/(www\.)?boradiploma\.com\.br\//, 'https://faculdade.boradiploma.com.br/');
