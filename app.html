@@ -165816,6 +165816,14 @@ body:has(#view-note:not([hidden])) .bar-in{background:#fff;border-bottom:1px sol
     return '<div class="'+cls+' tleaf"'+oattr+' data-act="'+escAttr(n.act||'')+'"><div class="trow">'
       +(lvl>1?'<span class="tcaret" style="visibility:hidden">▶</span>':'')+'<span class="tlabel">'+esc(n.label)+'</span>'+(n.extra||'')+vzHTML(n)+'</div></div>';
   }
+  // 05/12/2026: regra do dono: índice sempre em ordem alfabética (ignora emoji e acento).
+  // Botões de ação (＋ Nova…, ↔ Mudar…, 📚 Preencher…) e "Todas as…" não entram na ordem: ficam no fim/início.
+  function alfaChave(l){ return String(l||'').replace(/<[^>]*>/g,'').replace(/[^0-9A-Za-zÀ-ÿ ]+/g,' ').replace(/\s+/g,' ').trim(); }
+  function alfaFixo(n){ return /^(＋|↔|📚 Preencher|Todas as)/.test(n.label||'')||/^(new|mudaper|cadex|newper)/.test(n.act||''); }
+  function alfaNos(arr){ var fixIni=[], meio=[], fixFim=[];
+    (arr||[]).forEach(function(n){ if(alfaFixo(n)){ if(/^Todas as/.test(n.label||'')) fixIni.push(n); else fixFim.push(n); } else meio.push(n); });
+    meio.sort(function(a,b){ return alfaChave(a.label).localeCompare(alfaChave(b.label),'pt',{numeric:true,sensitivity:'base'}); });
+    return fixIni.concat(meio,fixFim); }
   function buildTree(){
     var t=[];
     var order=orderedFolderIds(FOLDERS.map(function(f){ return f.id; }));
@@ -165877,7 +165885,7 @@ body:has(#view-note:not([hidden])) .bar-in{background:#fff;border-bottom:1px sol
         {label:'Trabalhos', dropsec:'trabalhos', dsub:s.id, children:dlist('trabalhos',s.trabalhos,'＋ incluir trabalho',null,'trabalhos'), vz:DN?('Abrir trabalhos'+DN):''},
         {label:'Material de Estudo', dropsec:'estudos', dsub:s.id, children:dlistProva(s.estudos), vz:DN?('Abrir material de estudo'+DN):''},
         {label:'Avaliações', dropsec:'avals', dsub:s.id, children:dlist('avals',s.avals,'＋ incluir avaliação',null,'avals'), vz:DN?('Abrir avaliações'+DN):''}
-      ]});
+      ].sort(function(a,b){ return alfaChave(a.label).localeCompare(alfaChave(b.label),'pt',{sensitivity:'base'}); })});
     });
     // Período › 2º Período › Disciplina › Aulas (sem períodos: Disciplinas › Disciplina › Aulas)
     if(matKids.some(function(k){ return k.per; })){ var perKids=[];
@@ -165898,13 +165906,13 @@ body:has(#view-note:not([hidden])) .bar-in{background:#fff;border-bottom:1px sol
     t.push(idx);
     var pk=[{label:'Todas as disciplinas', act:'prazos', vz:'Abrir painel de prazos de todas as disciplinas'}];
     subs.forEach(function(s){ pk.push({label:s.name||'(sem nome)', act:'prazos:'+s.id, vz:s.name?('Abrir prazos disciplina '+s.name):''}); });
-    t.push({label:'Painel de prazos', children:pk, vz:'Abrir painel de prazos'});
+    t.push({label:'Painel de prazos', children:alfaNos(pk), vz:'Abrir painel de prazos'});
     t.push({label:'📝 Simulados', act:'simulado', vz:'Abrir simulado'});
     t.push({label:'🔒 PIN e digital', act:'seguranca', vz:'Abrir PIN'});
     t.push({label:'💬 Suporte e sugestões', act:'sugestao', vz:'Abrir suporte'});
     t.push({label:'🛟 Backup', act:'backup', vz:'Abrir backup'});
     t.push({label:'📖 Manual do app', act:'manual', vz:'Abrir manual do app'});
-    return t;
+    return alfaNos(t);
   }
   function renderTree(){ if(!tree)return; tree.innerHTML=buildTree().map(function(n){return nodeHTML(n,1);}).join(''); }
   function resetHome(){ renderTree(); }
