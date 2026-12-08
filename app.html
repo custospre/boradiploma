@@ -170827,6 +170827,8 @@ if ('serviceWorker' in navigator) {
       sb.from('user_data').select('subjects,updated_at').eq('user_id', uid).maybeSingle().then(function(r2){
         var row2 = r2 && r2.data;
         if(!row2 || (r2 && r2.error)){ cloudStatus(''); return end(); }
+        // 08/12/2026: enquanto a nuvem respondia, o aparelho pode ter gravado algo: relê para não perder
+        var agoraStr = getLocal(); if(agoraStr !== localStr){ localStr = agoraStr; localH = hashStr(localStr || ''); localChanged = !accountSwitched && localStr !== null && localH !== lsGet(K_SYNC_H); }
         if(row2.subjects == null){ return firstTime(localStr); }
         var cloudStr = JSON.stringify(row2.subjects);
         var cloudH = hashStr(cloudStr);
