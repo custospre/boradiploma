@@ -708,7 +708,7 @@ html.bd-semsel #editor::selection,html.bd-semsel #editor ::selection{background:
 @media print{#editor .cite > *{display:block!important}#editor .cite-h:before{content:''}}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom,0px));
   background:var(--fg);color:var(--bg);font-family:var(--font-head);font-size:.86rem;padding:11px 18px;border-radius:12px;
-  box-shadow:0 8px 28px rgba(0,0,0,.28);z-index:60;opacity:0;transition:opacity .2s;pointer-events:none;max-width:88vw;text-align:center}
+  box-shadow:0 8px 28px rgba(0,0,0,.28);z-index:100005;opacity:0;transition:opacity .2s;pointer-events:none;max-width:88vw;text-align:center}
 .toast.show{opacity:1}
 /* arrastar para reordenar */
 .dhandle{cursor:grab;color:var(--muted);font-size:1rem;line-height:1;padding:2px 4px;user-select:none;flex:0 0 auto}
@@ -165914,7 +165914,12 @@ body:has(#view-note:not([hidden])) .bar-in{background:#fff;border-bottom:1px sol
     t.push({label:'📖 Manual do app', act:'manual', vz:'Abrir manual do app'});
     return alfaNos(t);
   }
-  function renderTree(){ if(!tree)return; tree.innerHTML=buildTree().map(function(n){return nodeHTML(n,1);}).join(''); }
+  // 08/12/2026: o último item usado do menu inicial fica com um leve tom de cor
+  (function(){ var st=document.createElement('style'); st.textContent='.tleaf.ultimo>.trow{background:var(--accent-soft,#f3e6e8);box-shadow:inset 3px 0 0 var(--accent,#7a1f2b);border-radius:8px}'; document.head.appendChild(st); })();
+  function pintaItemMenu(){ if(!tree) return; var k=''; try{ k=localStorage.getItem('bd_ult_leaf')||''; }catch(_){}
+    [].forEach.call(tree.querySelectorAll('.tleaf'),function(x){ x.classList.toggle('ultimo',!!k&&x.getAttribute('data-act')===k); }); }
+  function marcaItemMenu(leaf){ var a=leaf&&leaf.getAttribute('data-act'); if(a){ try{ localStorage.setItem('bd_ult_leaf',a); }catch(_){} } pintaItemMenu(); }
+  function renderTree(){ if(!tree)return; tree.innerHTML=buildTree().map(function(n){return nodeHTML(n,1);}).join(''); pintaItemMenu(); }
   function resetHome(){ renderTree(); }
   // ---- mover aula/material/trabalho/avaliação para outra seção da mesma disciplina ----
   var SECK={aula:'aulas',aulas:'aulas',estudos:'estudos',trabalhos:'trabalhos',avals:'avals'};
@@ -166055,7 +166060,7 @@ body:has(#view-note:not([hidden])) .bar-in{background:#fff;border-bottom:1px sol
       var vzb=e.target.closest('.tvz');
       if(vzb){ e.stopPropagation(); e.preventDefault(); if(window.bdVozDica) window.bdVozDica(vzb.getAttribute('data-vz'),vzb.getAttribute('data-vzlei')); return; }
       var leaf=e.target.closest('.tleaf');
-      if(leaf){ handleAct(leaf.getAttribute('data-act')); return; }
+      if(leaf){ marcaItemMenu(leaf); handleAct(leaf.getAttribute('data-act')); return; }
       var g=e.target.closest('.trow-group');
       if(g){ g.parentNode.classList.toggle('open'); }
     });
@@ -166087,6 +166092,26 @@ body:has(#view-note:not([hidden])) .bar-in{background:#fff;border-bottom:1px sol
     if(ch) saveSubs(s);
     return s;
   }
+  // 08/12/2026: disciplinas repetidas (mesmo nome, período e professor) viram uma só; o conteúdo das duas fica
+  window.bdDedupMaterias=function(){ try{
+    var sem=function(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim(); };
+    var limpo=function(t){ return String(t||'').replace(/<(?!img|a |a>|table|iframe)[^>]*>|&nbsp;|\s/g,''); };
+    var cheio=function(it){ return !!(it.date||limpo(it.body)||it.nota!=null||it.entregue||(it.files&&it.files.length)||(it.anexos&&it.anexos.length)); };
+    var a=getSubs(), tam=function(x){ var n=0; ['aulas','estudos','avals','trabalhos'].forEach(function(c){ (x[c]||[]).forEach(function(it){ if(it) n+=cheio(it)?100:1; }); }); return n; };
+    var grp={}; a.forEach(function(x){ if(!x||!sem(x.name)) return; var k=sem(x.name)+'|'+(x.periodo||''); (grp[k]=grp[k]||[]).push(x); });
+    var tirar={}, n=0;
+    Object.keys(grp).forEach(function(k){ var g=grp[k].slice().sort(function(p,q){ return tam(q)-tam(p); }), fica=g[0];
+      g.slice(1).forEach(function(x){
+        if(x.prof&&fica.prof&&sem(x.prof)!==sem(fica.prof)) return;   // professores diferentes: são mesmo duas
+        ['aulas','estudos','avals','trabalhos'].forEach(function(c){ var ids={}, rot={}; (fica[c]=fica[c]||[]).forEach(function(it){ if(it){ ids[it.id]=1; rot[String(it.label||'')]=1; } });
+          (x[c]||[]).forEach(function(it){ if(!it||ids[it.id]) return; if((c==='avals'||c==='trabalhos')&&rot[String(it.label||'')]&&!cheio(it)) return; fica[c].push(it); ids[it.id]=1; rot[String(it.label||'')]=1; }); });
+        Object.keys(x).forEach(function(c){ if(fica[c]==null||fica[c]==='') fica[c]=x[c]; });
+        tirar[x.id]=1; n++; }); });
+    if(!n) return 0;
+    saveSubs(a.filter(function(x){ return !(x&&tirar[x.id]); }));
+    if(tirar[getActSub()]) setActSub('');
+    renderTree(); return n;
+  }catch(e){ return 0; } };
   function getActAula(){ try{ return localStorage.getItem(LSA)||''; }catch(e){ return ''; } }
   function setActAula(id){ try{ localStorage.setItem(LSA,id); }catch(e){} }
   function getActSub(){ try{ return localStorage.getItem(LSS)||''; }catch(e){ return ''; } }
@@ -167179,6 +167204,22 @@ body:has(#view-note:not([hidden])) .bar-in{background:#fff;border-bottom:1px sol
       try{ document.execCommand('insertText',false,c); }catch(_){}
       if(off!=null) setCaretTextOffset(off+(c.length-w.length));
     }
+    // 08/12/2026: o mesmo acento nos campos de texto do app (agenda, títulos, mensagens). Buscas, nomes e códigos ficam de fora.
+    var ACETIT=/^(agTit|agObs|noteTitle)$/;
+    function aceCampo(el){ if(!el||el.readOnly||el.disabled||el.getAttribute('spellcheck')==='false') return false;
+      if(el.tagName==='TEXTAREA') return true; return el.tagName==='INPUT'&&(el.getAttribute('type')||'text')==='text'&&(ACETIT.test(el.id)||el.classList.contains('dlabel')); }
+    function acePalavra(txt){ var m=/([A-Za-z\u00c0-\u00ff]+)$/.exec(txt); if(!m||!ACE) return null; var w=m[1];
+      if(w.length<3||/[\u00c0-\u00ff]/.test(w)||/(@|\/|\\|www\.|\.)\S*$/.test(txt.slice(0,m.index))) return null;
+      try{ if(localStorage.getItem('bd_acento')==='0') return null; }catch(_){}
+      var c=ACE[w.toLowerCase()]; if(!c) return null; if(w===w.toUpperCase()) c=c.toUpperCase(); else if(w[0]!==w[0].toLowerCase()) c=c.charAt(0).toUpperCase()+c.slice(1);
+      return c===w?null:{ini:m.index,fim:m.index+w.length,c:c}; }
+    document.addEventListener('focusin',function(e){ if(aceCampo(e.target)) aceCarrega(); });
+    document.addEventListener('input',function(e){ var el=e.target; if(!aceCampo(el)) return;
+      if(!(e.inputType==='insertLineBreak'||(e.inputType==='insertText'&&e.data&&/^[\s\u00a0.,;:!?)\]\"'\u00bb]$/.test(e.data)))) return;
+      var pos=el.selectionStart; if(pos==null||pos<1||pos!==el.selectionEnd) return; var a=acePalavra(el.value.slice(0,pos-1)); if(!a) return;
+      var v0=el.value; el.setSelectionRange(a.ini,a.fim); document.execCommand('insertText',false,a.c); if(el.value===v0) el.setRangeText(a.c,a.ini,a.fim); el.setSelectionRange(pos,pos); });
+    document.addEventListener('focusout',function(e){ var el=e.target; if(!aceCampo(el)) return; var a=acePalavra(el.value); if(!a) return;
+      el.value=el.value.slice(0,a.ini)+a.c; el.dispatchEvent(new Event('input',{bubbles:true})); });
     editor.addEventListener('focus',aceCarrega);
     editor.addEventListener('input',function(e){ if(e.inputType==='insertText'&&e.data&&/^[\s\u00a0.,;:!?)\]"'\u00bb]$/.test(e.data)) aceCorrige(1); });
     editor.addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.isComposing&&!e.ctrlKey) aceCorrige(0); },true);
@@ -170129,15 +170170,16 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('sw.js').catch(function (e) { console.log('SW falhou', e); });
     // 30/11/2026: avisa quando ha versao nova publicada (ao voltar ao app e a cada 10 min)
-    (function(){ var v0=null, avisado=false;
+    (function(){ var BD_V='boradiploma-v317', avisado=false;   // versão deste arquivo: subir junto com o CACHE do sw.js
       function ver(){ return fetch('sw.js?x='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){ var m=t.match(/boradiploma-v\d+/); return m?m[0]:null; }).catch(function(){ return null; }); }
-      function confere(){ if(avisado||!navigator.onLine) return; ver().then(function(v){ if(!v) return; if(!v0){ v0=v; return; } if(v!==v0) mostra(); }); }
+      function confere(){ if(avisado||!navigator.onLine) return; ver().then(function(v){ if(!v||avisado) return; if(v!==BD_V) mostra(); }); }
       function mostra(){ avisado=true; var d=document.createElement('div'); d.id='bdNovaVersao';
         d.setAttribute('style','position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:100000;background:#7a1f2b;color:#fff;padding:10px 12px 10px 16px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center;font:600 15px system-ui,sans-serif;max-width:94vw');
         d.innerHTML='<span>✨ Nova versão do app</span><button type="button" style="border:0;border-radius:999px;background:#fff;color:#7a1f2b;font-weight:700;padding:8px 14px;cursor:pointer">Atualizar agora</button><button type="button" aria-label="Fechar" style="border:0;background:none;color:#fff;font-size:18px;cursor:pointer">✕</button>';
         var bs=d.querySelectorAll('button'); bs[0].onclick=function(){ try{ if(window.gdFlushAll) window.gdFlushAll(); }catch(_){} setTimeout(function(){ location.reload(); },300); }; bs[1].onclick=function(){ d.remove(); };
         document.body.appendChild(d); }
-      confere(); setInterval(confere,10*60000);
+      confere(); setInterval(confere,60000); window.addEventListener('focus',confere);
+      (function(){ var r=document.createElement('div'); r.id='bdVersao'; r.textContent='versão '+BD_V.replace('boradiploma-v',''); r.setAttribute('style','position:fixed;left:6px;bottom:4px;z-index:50;font-size:11px;opacity:.55;pointer-events:none'); document.body.appendChild(r); })();
       document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') confere(); });
     })();
   });
@@ -170382,7 +170424,9 @@ if ('serviceWorker' in navigator) {
   var pendingPerfil = null;
   var modo = false;
 
-  function showForm(){ loading.hidden = true; form.hidden = false; }
+  function showForm(){ loading.hidden = true; form.hidden = false;
+    // 08/12/2026: quem já entrou neste aparelho volta direto para o "Entrar" (não para o pedido de acesso)
+    try{ var area = document.getElementById('gd-login-area'); if(area && area.hidden && localStorage.getItem('bd_ja_entrou')) document.getElementById('gd-btn-entrar-ja').click(); }catch(e){} }
   function setMsg(t, cls){ msg.textContent = t||''; msg.className = 'msg' + (cls?(' '+cls):''); }
   function cloudStatus(t){ if(!cloudEl) return; if(!t){ cloudEl.hidden = true; return; } cloudEl.hidden = false; cloudEl.textContent = t; }
 
@@ -170569,6 +170613,7 @@ if ('serviceWorker' in navigator) {
   }
   function entrou(session){
     if(session && session.user) currentUser = session.user;
+    try{ localStorage.setItem('bd_ja_entrou', '1'); }catch(e){}
     bdBuscaNome();
     if(window.bdSyncLembretes) window.bdSyncLembretes();
     overlay.hidden = true; logoutBtn.hidden = false;
@@ -170699,6 +170744,7 @@ if ('serviceWorker' in navigator) {
   function refreshView(force){
     if(force){ location.reload(); return; }
     cloudStatus('atualizado de outro aparelho'); setTimeout(function(){ cloudStatus(''); }, 4000);
+    if(window.bdDedupMaterias) window.bdDedupMaterias();
     softRedraw();
   }
 
@@ -171725,7 +171771,7 @@ body:not(:has(#view-note:not([hidden]))) #iaBtn{display:none!important}
   function telaPin(id,titulo,texto,extra){
     var d=document.createElement('div'); d.id=id; d.className='fctrava';
     d.innerHTML='<div class="fctbox"><div class="fctico">🔒</div><h3>'+titulo+'</h3>'+(texto?'<p class="fcdim">'+texto+'</p>':'')
-      +'<input class="fcpinin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="PIN de 4 números"><div class="fcpinmsg"></div>'+(extra||'')+'</div>';
+      +'<input class="fcpinin" style="-webkit-text-security:disc" type="'+(window.CSS&&CSS.supports&&CSS.supports('-webkit-text-security','disc')?'text':'password')+'" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="PIN de 4 números"><div class="fcpinmsg"></div>'+(extra||'')+'</div>';
     document.body.appendChild(d); var inp=d.querySelector('.fcpinin');
     setTimeout(function(){ try{ inp.focus(); }catch(_){} },80);
     d.addEventListener('click',function(e){ if(!e.target.closest('button')) inp.focus(); });
@@ -171841,10 +171887,20 @@ body:not(:has(#view-note:not([hidden]))) #iaBtn{display:none!important}
   function preso(el){ for(var x=el;x&&x!==document.body;x=x.parentElement){ var c=getComputedStyle(x); if(c.position==='fixed') return true; if(x!==el&&/(auto|scroll)/.test(c.overflowY)&&x.scrollHeight>x.clientHeight+4) return true; } return false; }
   function aoTopo(el){ if(!el||!el.isConnected||preso(el)) return;
     espaco(0);
-    var y=Math.max(0,el.getBoundingClientRect().top+window.pageYOffset-8), max=document.documentElement.scrollHeight-window.innerHeight;
+    var y=Math.max(0,el.getBoundingClientRect().top+window.pageYOffset-folga()), max=document.documentElement.scrollHeight-window.innerHeight;
     if(y>max) espaco(y-max);
     var suave=!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-    window.scrollTo({top:y,behavior:suave?'smooth':'auto'}); }
+    window.scrollTo({top:y,behavior:suave?'smooth':'auto'}); confirma(el); }
+  // 08/12/2026: no computador a barra de botões fica presa no topo e cobria o item: desconta a altura dela
+  function folga(){ var h=0; ['.bar','#noteHead'].forEach(function(s){ var b=document.querySelector(s); if(b&&b.getClientRects().length&&/^(sticky|fixed)$/.test(getComputedStyle(b).position)) h+=b.offsetHeight; }); return h+8; }
+  window.bdFolgaTopo=folga;
+  var mexeu=0, conf=[]; ['wheel','touchstart','keydown','mousedown'].forEach(function(ev){ window.addEventListener(ev,function(){ mexeu++; },{passive:true,capture:true}); });
+  function confirma(el){ var marca=mexeu; conf.forEach(clearTimeout);
+    conf=[500,1000,1800].map(function(t){ return setTimeout(function(){ if(mexeu!==marca||!el.isConnected||!el.getClientRects().length) return;
+      var d=el.getBoundingClientRect().top-folga(); if(Math.abs(d)<=6) return;
+      var y=Math.max(0,window.pageYOffset+d), max=document.documentElement.scrollHeight-window.innerHeight;
+      if(y>max) espaco((esp?esp.offsetHeight:0)+y-max);
+      window.scrollTo(0,y); },t); }); }
   window.bdAoTopo=function(el){ setTimeout(function(){ aoTopo(el); },40); };
   // o espaço extra some quando o usuário sobe e ele fica fora da tela
   window.addEventListener('scroll',function(){ if(esp&&esp.offsetHeight&&esp.getBoundingClientRect().top>window.innerHeight+40) esp.style.height='0px'; },{passive:true});
@@ -171854,4 +171910,45 @@ body:not(:has(#view-note:not([hidden]))) #iaBtn{display:none!important}
     var box=h.tagName==='SUMMARY'?h.parentNode:h.parentNode;
     setTimeout(function(){ var aberto=box.tagName==='DETAILS'?box.open:box.classList.contains('open'); if(aberto) aoTopo(box); },60);
   });
+})();</script>
+<script>
+// 08/12/2026: balão que explica o botão. Botão novo: acrescente a explicação em D (sem acento) ou ponha title="...".
+(function(){
+  var D={'pagina anterior':'Volta para a tela de antes.','disciplinas':'Mostra a lista das suas disciplinas.','inicio':'Volta para a tela inicial.','indice':'Volta para o índice, na tela inicial.',
+    'nova aula':'Cria uma aula nova nesta disciplina.','novo material':'Cria um material de estudo nesta disciplina.','ia':'Pergunte à IA sobre o trecho selecionado.','compartilhar':'Envia este texto para outra pessoa ou aplicativo.','imprimir':'Mostra a prévia e imprime ou salva em PDF.','salvo':'Seu texto está guardado. Toque para salvar agora.','salvar':'Guarda o que você escreveu.','excluir':'Apaga este item. O app pergunta antes.',
+    'inserir na aula':'Coloca o texto da lei dentro da aula.','inserir artigo':'Coloca o artigo onde está o cursor.','ir':'Abre o que você digitou.',
+    'incluir avaliacao':'Acrescenta uma avaliação com data.','incluir trabalho':'Acrescenta um trabalho com data de entrega.','abrir a disciplina completa':'Abre a disciplina com aulas, avaliações e material.',
+    'novo compromisso':'Marca um compromisso na agenda.','adicionar':'Guarda o compromisso.','5 min':'Avisa 5 minutos antes.','15 min':'Avisa 15 minutos antes.','30 min':'Avisa 30 minutos antes.','45 min':'Avisa 45 minutos antes.','60 min':'Avisa 60 minutos antes.',
+    'baixar backup':'Salva um arquivo com tudo o que é seu.','trazer da nuvem':'Troca o que está neste aparelho pelo que está na sua conta.','levar meus estudos':'Prepara seus estudos para levar a outro lugar.',
+    'testar aviso':'Manda um aviso de teste para este aparelho.','ativar avisos neste aparelho':'Liga os lembretes neste aparelho.',
+    'abrir o pdf':'Abre o PDF em tela cheia.','transformar em texto editavel':'Copia o texto do arquivo para você poder editar.','salvar uma copia no computador':'Baixa o arquivo para este aparelho.','excluir arquivo desta pagina':'Tira o arquivo desta página.',
+    'copiar texto do artigo':'Copia o artigo para colar onde quiser.','marcar todos':'Marca todos os itens da lista.','desmarcar todos':'Tira a marca de todos.','inserir selecionado':'Coloca na aula o que você marcou.',
+    'perguntar':'Envia a pergunta para a IA.','colocar na aula':'Acrescenta a resposta no fim da aula.','copiar':'Copia o texto.',
+    'responder agora':'Abre o simulado para responder.','ver gabarito e explicacoes':'Mostra as respostas certas e o porquê.','corrigir':'Confere as suas respostas.',
+    'criar pin':'Cria a senha de 4 números deste aparelho.','trocar pin':'Troca a senha de 4 números.','desligar pin':'Para de pedir a senha neste aparelho.','usar a digital':'Abre o app com a digital deste aparelho.',
+    'enviar pelo whatsapp':'Abre o WhatsApp com a mensagem pronta.','enviar por e-mail':'Abre o e-mail com a mensagem pronta.','sair':'Sai da sua conta neste aparelho.','voltar':'Volta para a tela de antes.','fechar':'Fecha esta janela.'};
+  function chave(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 -]+/g,' ').replace(/\s+/g,' ').replace(/^[ -]+|[ -]+$/g,''); }
+  var SB='button,summary,a,[role=button],[data-bal],[title]', bal=null, alvo=null, tm=null;
+  function texto(el){ var d=el.getAttribute('data-bal'); if(d) return d;
+    var t=el.getAttribute('title'); if(t){ if(!el.getAttribute('aria-label')&&!String(el.textContent).trim()) el.setAttribute('aria-label',t); el.setAttribute('data-bal',t); el.removeAttribute('title'); return t; }
+    var k=chave(el.textContent); return k&&k.length<50&&Object.prototype.hasOwnProperty.call(D,k)?D[k]:''; }
+  function some(){ clearTimeout(tm); tm=null; alvo=null; if(bal){ bal.remove(); bal=null; } }
+  function mostra(el){ var d=texto(el); if(!d||!el.isConnected) return; bal=document.createElement('div'); bal.className='bdbal'; bal.textContent=d; document.body.appendChild(bal);
+    var r=el.getBoundingClientRect(), w=bal.offsetWidth, a=bal.offsetHeight, y=r.top-a-8; if(y<8) y=r.bottom+8;
+    bal.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px'; bal.style.top=y+'px'; }
+  function dentro(t){ var el=t.closest&&t.closest(SB); return !el||el.isContentEditable||el.closest('[contenteditable="true"],section.code')?null:el; }
+  var toque=0;
+  document.addEventListener('mouseover',function(e){ if(Date.now()-toque<900) return; var el=dentro(e.target); if(el===alvo) return; some(); if(!el) return; alvo=el; if(el.getAttribute('title')) texto(el); tm=setTimeout(function(){ mostra(el); },350); });
+  document.addEventListener('mouseout',function(e){ if(alvo&&!(e.relatedTarget&&alvo.contains(e.relatedTarget))) some(); });
+  document.addEventListener('click',some,true); document.addEventListener('keydown',some,true); window.addEventListener('scroll',some,true);
+  // celular: segurar o dedo mostra o balão sem acionar o botão
+  var seg=null, segT=null, segFim=0;
+  function segMostra(){ clearTimeout(segT); if(!seg||seg.abriu||!seg.el.isConnected) return; some(); mostra(seg.el); if(!bal) return; seg.abriu=true; var b=bal; setTimeout(function(){ if(bal===b) some(); },6000); }
+  document.addEventListener('touchstart',function(e){ toque=Date.now(); clearTimeout(segT); seg=null; if(e.touches.length!==1) return; var el=dentro(e.target);
+    if(!el||el.closest('#vzMic,#tree,input,textarea,select')) return; var t=e.touches[0]; seg={el:el,x:t.clientX,y:t.clientY,abriu:false}; segT=setTimeout(segMostra,450); },{passive:true,capture:true});
+  document.addEventListener('touchmove',function(e){ if(!seg||seg.abriu) return; var t=e.touches[0]; if(Math.abs(t.clientX-seg.x)>10||Math.abs(t.clientY-seg.y)>10){ clearTimeout(segT); seg=null; } },{passive:true,capture:true});
+  document.addEventListener('touchend',function(e){ toque=Date.now(); clearTimeout(segT); if(seg&&seg.abriu){ if(e.cancelable) e.preventDefault(); segFim=Date.now(); } seg=null; },{passive:false,capture:true});
+  window.addEventListener('click',function(e){ if(segFim&&Date.now()-segFim<600){ e.preventDefault(); e.stopImmediatePropagation(); } segFim=0; },true);
+  var st=document.createElement('style'); st.textContent='.bdbal{position:fixed;z-index:100006;max-width:260px;background:var(--accent-soft,#f3e6e8);color:var(--accent,#7a1f2b);border:1px solid var(--accent,#7a1f2b);font:14px/1.35 var(--font-head,system-ui,sans-serif);padding:8px 10px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.14);pointer-events:none}';
+  document.head.appendChild(st);
 })();</script>
