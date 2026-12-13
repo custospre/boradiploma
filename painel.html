@@ -118,6 +118,7 @@
       <div id="esc-conv"></div>
       <div id="esc-lista"><div class="empty">Carregando...</div></div>
       <div class="total" id="esc-tot"></div>
+      <div id="esc-pesq"></div>
     </div>
     <div class="card">
       <h1 style="font-size:17px;margin:0 0 6px">Pedidos aguardando liberação</h1>
@@ -257,6 +258,20 @@
     document.getElementById('esc-fechar').onclick = function(){ box.innerHTML = ''; };
     box.scrollIntoView({block:'nearest'});
   }
+  var PSQ_T={tipo:'1. Tipo da escola',censo:'2. Como envia o Censo Escolar',oficiais:'3. Sistemas oficiais em que lança dados',gestao:'4. Sistema de gestão escolar',exporta:'5. O sistema exporta arquivo?',relatorios:'6. Relatórios entregues a órgãos',matricula:'7. Dados e documentos da matrícula',quem:'8. Quem poderia importar e exportar',dobra:'9. O que se digita duas vezes / dá mais trabalho',resp:'10. Quem respondeu'};
+  function carregarPesquisa(){
+    sb.rpc('dono_pesquisa_sistemas').then(function(r){
+      var b = document.getElementById('esc-pesq'); if(!b) return;
+      if(r.error){ b.innerHTML = /does not exist|Could not find/i.test(r.error.message) ? '<div class="empty">Falta rodar o SQL dono_pesquisa_sistemas.sql no Supabase.</div>' : ''; return; }
+      var l = r.data || [];
+      b.innerHTML = '<h3 style="margin:14px 0 6px">📋 Questionário “Sistemas” das escolas (' + l.length + ' resposta' + (l.length === 1 ? '' : 's') + ')</h3>' + (l.length ? l.map(function(x){
+        var re = x.respostas || {}, ks = Object.keys(PSQ_T);
+        var corpo = ks.map(function(k){ var v = re[k] || [], t = re[k + '_t'] || ''; if(!v.length && !t) return '';
+          return '<div style="margin:6px 0"><b>' + esc(PSQ_T[k]) + '</b><br>' + (v.length ? '☑ ' + v.map(esc).join('<br>☑ ') : '') + (t ? (v.length ? '<br>' : '') + '✍ ' + esc(t) : '') + '</div>'; }).join('');
+        return '<details style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0"><summary><b>' + esc(x.escola) + '</b> · enviado em ' + esc(String(x.enviado_em).slice(8,10) + '/' + String(x.enviado_em).slice(5,7) + '/' + String(x.enviado_em).slice(0,4)) + ' por ' + esc(x.enviado_por || '') + '</summary>' + (corpo || '<div class="sub">Sem respostas.</div>') + '</details>';
+      }).join('') : '<div class="empty">Nenhuma escola enviou ainda.</div>');
+    });
+  }
   var escDados = [];
   function carregarEscolas(){
     sb.rpc('dono_escolas').then(function(r){
@@ -297,7 +312,7 @@
   });
 
   function carregar(){
-    carregarEscolas();
+    carregarEscolas(); carregarPesquisa();
     Promise.all([
       sb.from('perfis').select('user_id,nome,whatsapp,email,created_at'),
       sb.from('billing').select('user_id,email,aprovado,active,trial_ends_at,status'),
